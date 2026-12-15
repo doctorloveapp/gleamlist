@@ -1,0 +1,34 @@
+{
+  "format": "gleamlist.settings",
+  "schemaVersion": 1,
+  "settings": {
+    "departmentOrder": [
+      "fish", "produce", "bakery", "deli", "curedMeatsAndCheeses",
+      "dairyEggsAndChilled", "meat", "frozen", "pantry", "drinks",
+      "household", "personalCare", "other"
+    ],
+    "stores": [
+      {"id": "00000000-0000-4000-8000-000000000001", "name": "Coop", "logo": null},
+      {"id": "00000000-0000-4000-8000-000000000002", "name": "Lidl", "logo": null}
+    ],
+    "autoAssignStores": true,
+    "ocrImportMode": "replace",
+    "storeAssociations": [
+      {
+        "locale": "it",
+        "productKey": "latte",
+        "pinnedStoreId": "00000000-0000-4000-8000-000000000001",
+        "observations": [
+          {"token": "00000000-0000-4000-8000-000000000101", "storeId": "00000000-0000-4000-8000-000000000002"},
+          {"token": "00000000-0000-4000-8000-000000000102", "storeId": null}
+        ]
+      }
+    ],
+    "departmentOverrides": [
+      {"locale": "it", "productKey": "latte", "departmentId": "dairyEggsAndChilled"}
+    ],
+    "ocrAliases": [
+      {"locale": "it", "sourceKey": "lattc", "correctedName": "Latte"}
+    ]
+  }
+}

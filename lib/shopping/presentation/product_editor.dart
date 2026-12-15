@@ -1,0 +1,308 @@
+import 'package:flutter/material.dart';
+
+import '../../classification/shopping_lexicon.dart';
+import '../../design_system/glass.dart';
+import '../../design_system/gleam_surfaces.dart';
+import '../../design_system/gleamlist_theme.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../../persistence/app_database.dart';
+import '../../persistence/drift_shopping_repository.dart';
+import '../../settings/presentation/store_logo.dart';
+import '../domain/department.dart';
+import 'shopping_labels.dart';
+
+class ProductEditor extends StatefulWidget {
+  const ProductEditor({
+    super.key,
+    required this.repository,
+    this.item,
+    this.stores = const [],
+  });
+
+  final DriftShoppingRepository repository;
+  final ShoppingItem? item;
+  final List<Store> stores;
+
+  @override
+  State<ProductEditor> createState() => _ProductEditorState();
+}
+
+class _ProductEditorState extends State<ProductEditor> {
+  final _form = GlobalKey<FormState>();
+  final _focus = FocusNode();
+  late final _name = TextEditingController(text: widget.item?.name);
+  late final _quantity = TextEditingController();
+  late ShoppingUnit? _unit = switch (widget.item?.unitId) {
+    final id? => ShoppingUnit.values.byName(id),
+    null => null,
+  };
+  DepartmentId? _department;
+  late String? _storeId = widget.item?.storeId;
+  bool _busy = false;
+  bool _error = false;
+  bool _rememberOcr = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final value = widget.item?.quantityDecimal;
+    if (value != null && !_initializedQuantity) {
+      _quantity.text = AppLocalizations.of(context).displayDecimal(value);
+    }
+    _initializedQuantity = true;
+  }
+
+  bool _initializedQuantity = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _quantity.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    final item = widget.item;
+    final decimal = quantityDecimal(_quantity.text);
+    await _run(() async {
+      if (item == null) {
+        await widget.repository.add(_name.text);
+        if (mounted) {
+          _name.clear();
+          _focus.requestFocus();
+        }
+      } else {
+        await widget.repository.edit(
+          item,
+          (
+            name: _name.text,
+            decimal: decimal,
+            unit: decimal == null ? null : _unit,
+          ),
+          _department,
+          rememberOcr: _rememberOcr,
+          assignment: _storeId == item.storeId ? null : (storeId: _storeId),
+        );
+        if (mounted) Navigator.of(context).pop();
+      }
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = false;
+    });
+    try {
+      await action();
+    } on Exception {
+      if (mounted) setState(() => _error = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context);
+    final item = widget.item;
+    return Form(
+      key: _form,
+      child: GleamModal(
+        title: item == null ? strings.addProduct : strings.editProduct,
+        icon: item == null
+            ? Icons.add_shopping_cart_outlined
+            : Icons.edit_outlined,
+        actions: [
+          if (item != null)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                      await widget.repository.remove(item.id);
+                      if (context.mounted) Navigator.of(context).pop();
+                    }),
+              child: Text(strings.remove),
+            ),
+          FilledButton.icon(
+            onPressed: _busy ? null : _submit,
+            icon: Icon(item == null ? Icons.add : Icons.check_rounded),
+            label: Text(item == null ? strings.addProduct : strings.save),
+          ),
+        ],
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _name,
+              focusNode: _focus,
+              autofocus: item == null,
+              readOnly: _busy,
+              textInputAction: TextInputAction.done,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: item == null
+                    ? strings.newProductHint
+                    : strings.productName,
+              ),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? strings.requiredName
+                  : null,
+              onFieldSubmitted: (_) => _submit(),
+            ),
+            if (item != null) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _quantity,
+                readOnly: _busy,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(labelText: strings.quantity),
+                validator: (value) =>
+                    value != null &&
+                        value.trim().isNotEmpty &&
+                        quantityDecimal(value) == null
+                    ? strings.quantityInvalid
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              _selector<ShoppingUnit?>(
+                label: strings.unit,
+                icon: Icons.straighten_outlined,
+                current: _unit,
+                options: [null, ...ShoppingUnit.values],
+                optionLabel: (value) =>
+                    value == null ? strings.noUnit : strings.unitName(value),
+                onSelected: (value) => setState(() => _unit = value),
+              ),
+              const SizedBox(height: 12),
+              _selector<DepartmentId>(
+                label: strings.department,
+                icon: Icons.grid_view_rounded,
+                current: _department ?? item.departmentId,
+                options: DepartmentId.values,
+                optionLabel: strings.departmentName,
+                onSelected: (value) => setState(() => _department = value),
+              ),
+              const SizedBox(height: 16),
+              _storeChoices(strings),
+              if (item.ocrSourceKey != null)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(strings.rememberOcrCorrection),
+                  value: _rememberOcr,
+                  onChanged: _busy
+                      ? null
+                      : (value) =>
+                            setState(() => _rememberOcr = value ?? false),
+                ),
+            ],
+            if (_error)
+              Semantics(liveRegion: true, child: Text(strings.shoppingError)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _storeChoices(AppLocalizations strings) {
+    final style = GleamStyle.of(context);
+    Widget option(String? id, String label, Widget icon) {
+      final selected = _storeId == id;
+      return ChoiceChip(
+        avatar: icon,
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        labelStyle: TextStyle(
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        ),
+        selectedColor: const Color(0xFFD8EDF8),
+        backgroundColor: const Color(0xFFF2F7FB),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        side: BorderSide(color: selected ? style.action : style.outline),
+        visualDensity: VisualDensity.standard,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        onSelected: _busy ? null : (_) => setState(() => _storeId = id),
+      );
+    }
+
+    return GlassPanel(
+      blur: false,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            strings.productStore,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final store in widget.stores)
+                option(store.id, store.name, StoreLogo(store: store, size: 23)),
+              option(
+                null,
+                strings.noStore,
+                const Icon(Icons.storefront_outlined, size: 18),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _selector<T>({
+    required String label,
+    required IconData icon,
+    required T current,
+    required List<T> options,
+    required String Function(T) optionLabel,
+    required ValueChanged<T> onSelected,
+  }) => Semantics(
+    button: true,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(15),
+      onTap: _busy
+          ? null
+          : () async {
+              FocusScope.of(context).unfocus();
+              final chosen = await showGleamSheet<({T value})>(
+                context,
+                (sheet) => GleamModal(
+                  title: label,
+                  icon: icon,
+                  content: Column(
+                    children: [
+                      for (final option in options)
+                        GleamTile(
+                          title: optionLabel(option),
+                          selected: option == current,
+                          onTap: () => Navigator.pop(sheet, (value: option)),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+              if (mounted && chosen != null) onSelected(chosen.value);
+            },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon),
+          suffixIcon: const Icon(Icons.expand_more),
+        ),
+        child: Text(optionLabel(current)),
+      ),
+    ),
+  );
+}

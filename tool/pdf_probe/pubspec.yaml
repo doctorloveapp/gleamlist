@@ -1,0 +1,9 @@
+name: gleamlist_pdf_probe
+publish_to: none
+environment:
+  sdk: ^3.8.0
+dependencies:
+  pdf: 3.12.0
+dependency_overrides:
+  # image 4.11 uses a decoder API unavailable in the archive range of pdf 3.12.
+  image: 4.10.1

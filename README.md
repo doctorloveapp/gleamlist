@@ -1,73 +1,110 @@
-# Gleamlist
+<p align="center">
+  <img src="assets/brand/gleamlist_mark.png" width="112" height="112" alt="Gleamlist app icon">
+</p>
 
-App Flutter per la lista della spesa personale su Android. Vedere il [piano attuativo](piano-fasi-spesa.md) e le [regole del progetto](AGENTS.md).
+<h1 align="center">Gleamlist</h1>
 
-## Toolchain della Fase 1
+<p align="center">
+  An offline shopping list for Android with on-device OCR, supermarket grouping, and interactive PDF export.
+</p>
 
-| Componente | Versione |
-| --- | --- |
-| Flutter stable | 3.38.5, revisione `f6ff1529fd6d8af5f706051d9251ac9231c83407` |
-| Dart | 3.10.4 |
-| JDK verificato | Microsoft OpenJDK 17.0.9 |
-| Gradle e AGP | 9.3.1 e 9.1.1 |
-| Kotlin | 2.2.20 |
-| SDK Android | API minima 24, compilazione e target 37, NDK `28.2.13676358` |
-| SQLite | Drift e Drift Dev 2.32.0, dipendenze in `pubspec.lock` |
-| OCR | Tesseract4Android standard 4.9.0, AAR SHA-256 `bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a`, modello `tessdata_fast` 4.1.0, commit `65727574dfcd264acbb0c3e07860e4e9e9b22185` |
+<p align="center">
+  <a href="#signed-arm64-release"><img src="https://img.shields.io/badge/version-1.1.0%2B9-12598C?style=flat-square" alt="Version 1.1.0+9"></a>
+  <a href="#toolchain"><img src="https://img.shields.io/badge/Flutter-3.38.5-027DFD?style=flat-square&amp;logo=flutter" alt="Flutter 3.38.5"></a>
+  <a href="#toolchain"><img src="https://img.shields.io/badge/Dart-3.10.4-0175C2?style=flat-square&amp;logo=dart" alt="Dart 3.10.4"></a>
+  <a href="#toolchain"><img src="https://img.shields.io/badge/Android-API%2024%2B-247D4B?style=flat-square&amp;logo=android" alt="Android API 24 and above"></a>
+  <a href="#signed-arm64-release"><img src="https://img.shields.io/badge/ABI-arm64--v8a-465369?style=flat-square" alt="ARM64 APK"></a>
+  <a href="#data-and-privacy"><img src="https://img.shields.io/badge/processing-on--device-18796F?style=flat-square" alt="On-device processing"></a>
+</p>
 
-## Verifiche
+[GitHub](https://github.com/doctorloveapp/gleamlist) · [Quick start](#quick-start) · [Architecture](#architecture) · [Verification](#verification) · [Signed release](#signed-arm64-release)
+
+## What Gleamlist does
+
+- Organize a shopping list by department and supermarket. Items stay in **Prodotti acquistati** after checking them off, with their quantity and assignment preserved.
+- Assign unassigned items directly from the list. Edit or remove an existing assignment in the product sheet. Supermarket and department reordering updates the open list.
+- Import Amazon shopping-list screenshots using the bundled Italian Tesseract model. Choose merge or replace, and undo partial imports.
+- Share paginated A5 PDFs with interactive AcroForm checkboxes. Checked items carry their state into the document.
+- Export and restore local settings in a versioned JSON file. The interface and OCR workflow are currently in Italian.
+
+## Quick start
+
+Install the pinned Flutter SDK, JDK 17, and the Android SDK components below. From the project root:
 
 ```powershell
 flutter pub get
 flutter gen-l10n
+flutter analyze
+flutter test
+```
+
+On Windows, invoke Flutter from paths without spaces when running native build hooks. A `subst` drive for the parent containing the workspace and Flutter SDK works with this toolchain. The release script handles this mapping when needed.
+
+## Toolchain
+
+| Component | Project configuration |
+| --- | --- |
+| Flutter | Stable 3.38.5 |
+| Dart | 3.10.4 · SDK range `>=3.10.4 <3.11.0` |
+| JDK | 17 · verified with Microsoft OpenJDK 17.0.9 |
+| Android | `minSdk 24` · `compileSdk 37` · `targetSdk 37` |
+| Android build | Gradle 9.3.1 · AGP 9.1.1 · Kotlin 2.2.20 · NDK 28.2.13676358 |
+| Storage | SQLite through Drift 2.32.0 |
+| OCR | Tesseract4Android 4.9.0 with Italian `tessdata_fast` |
+
+Dependency resolutions are tracked in [pubspec.lock](pubspec.lock). The release script also uses Python 3 and Android Build Tools that support `zipalign -P 16`.
+
+## Architecture
+
+| Path | Responsibility |
+| --- | --- |
+| [lib/shopping](lib/shopping) | Shared shopping projection, shopping screen, product editor and department ordering |
+| [lib/settings](lib/settings) · [lib/design_system](lib/design_system) | Settings, supermarket management, accessible glass surfaces and controls |
+| [lib/persistence](lib/persistence) · [drift_schemas](drift_schemas) | Transactions, learning rules, database schema and migrations |
+| [lib/ocr](lib/ocr) · [lib/pdf](lib/pdf) · [lib/settings_backup](lib/settings_backup) | Local screenshot import, AcroForm export and settings backup |
+| [android/app/src/main](android/app/src/main) | Native OCR, Android sharing, document picker and launcher resources |
+| [lib/l10n](lib/l10n) · [test](test) | Italian resources and automated verification |
+
+Persisted list changes flow through Drift transactions. The list and the PDF read the same ordered shopping projection. Android integration stays in adapters for document access, the native share sheet and OCR.
+
+## Data and privacy
+
+The release manifest has no Internet permission. OCR uses the bundled model, and the Android system picker grants access to the files the user selects. Shopping data persists in the local database.
+
+The settings backup uses UTF-8 JSON with `format: gleamlist.settings` and `schemaVersion: 1`. It includes department order and overrides, supermarkets and logos, store learning, OCR mode and aliases. The backup excludes the shopping list, purchase states, undo history and source screenshots. Input is capped at 64 MiB. Normalized PNG logos are capped at 128 KiB and 256 × 256 pixels. Restore validates the file before applying a single transaction. If a supermarket is absent from the backup, its products lose that assignment and keep their quantities, departments and purchase states.
+
+## Verification
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test test/stores test/shopping test/design_system
+```
+
+Run `flutter test` for the full suite covering persistence, OCR parsing, PDF export, settings backup and localization. For schema changes, regenerate the artifacts from the same Drift version used by the app:
+
+```powershell
 dart run build_runner build --force-jit
 dart run drift_dev schema dump lib/persistence/app_database.dart drift_schemas
 dart run drift_dev schema generate drift_schemas test/persistence/generated
-flutter analyze
-flutter test
-flutter build apk --debug --split-per-abi --target-platform android-arm64 --dart-define=GLEAMLIST_OCR_PROBE=true
 ```
 
-Su Windows con Flutter 3.38.5, i build hook nativi richiedono un percorso di invocazione senza spazi. Se il percorso corrente contiene spazi, usare un’unità virtuale `subst` sul contenitore del workspace e dell’SDK oppure collocare entrambi sotto percorsi senza spazi.
+Use [the PDF verifier](test/pdf/verify.py) with the output generated by `flutter test test/pdf`. To regenerate or check the launcher resources from the original artwork, use [the brand generator](tool/generate_brand.py) with Pillow installed.
 
-L’APK di collaudo usa la firma di sviluppo ed è destinato a `arm64-v8a`. Aprire **Prova OCR**, scegliere `Documenti/screen_amazon_esempio.jpg` da una posizione accessibile al sistema e attendere **Testo riconosciuto**. L’elaborazione usa il modello incorporato. Il risultato è testo grezzo e temporaneo. Lo screenshot di esempio resta fuori dagli asset dell’APK.
+## Signed ARM64 release
 
-Per il controllo statico a 16 KB verificare gli allineamenti ELF dei segmenti `LOAD` di tutte le librerie native nell’APK e l’allineamento dei membri ZIP con `zipalign -c -P 16 4 <apk>`. Il comportamento su Android con pagine da 16 KB è una prova a runtime distinta.
-
-## Collaudo della Fase 2
+In a local PowerShell session, build with the existing Gleamlist signing key:
 
 ```powershell
-flutter analyze
-flutter test test/app test/persistence test/shopping
-flutter build apk --debug --split-per-abi --target-platform android-arm64
+.\tool\Build-GleamlistRelease.ps1
 ```
 
-Il database passa dalla versione 1 alla 2 mantenendo i prodotti e le preferenze. La nuova versione conserva il progressivo delle operazioni e l’ultima eliminazione annullabile. L’APK di questa fase apre direttamente la lista manuale.
+Use `-CreateKeystore` for the first release. Enter the password in the local terminal. The PKCS12 key and its public certificate fingerprint are stored outside the project in `%LOCALAPPDATA%\Gleamlist\Signing`. A separate configuration can be selected with `GLEAMLIST_SIGNING_PROPERTIES`. Keep the signing key available for updates and preserve the matching Dart symbols.
 
-## Fase 4
+The script writes `output/release/Gleamlist-<version>-arm64.apk` after obfuscation and verifies the dedicated signer, application ID, SDK levels, ABI, permissions, ZIP alignment and 16 KiB ELF alignment. Dart symbols stay in `build/release-symbols/<version+build>`. The release application ID is `com.danilo.gleamlist`.
 
-Per riprodurre l’APK di collaudo con firma debug e senza il permesso di rete:
+Static alignment and Android runtime validation are separate checks. For a device smoke test, import a screenshot in airplane mode, verify the purchased state in a shared PDF, then export and restore settings while preserving the shopping list.
 
-```powershell
-flutter build apk --debug --split-per-abi --target-platform android-arm64
-```
+## Project practices
 
-Per abilitare la rete nelle build locali destinate al debug interattivo, impostare la proprietà Gradle `gleamlistDevNetworking=true`.
-
-Il database v3 conserva il lotto del selettore in corso e, dopo un esito parziale, i dati necessari per ripristinare la lista. Il test geometrico al PC usa lo screenshot reale con una trascrizione posizionale. Il risultato di Tesseract nel flusso di importazione e la prova a runtime con pagine da 16 KB sono verifiche distinte.
-
-## Backup locale
-
-Da Impostazioni, il selettore documenti Android salva o apre un file `Gleamlist-AAAA-MM-GG.gleamlist.json`. Il formato `gleamlist.settings` v1 accetta file UTF-8 fino a 64 MiB e loghi PNG fino a 128 KiB e 256 × 256 pixel. Il ripristino sostituisce le impostazioni preservando i prodotti e le spunte. Se manca un supermercato, i prodotti associati perdono soltanto quell'assegnazione.
-
-## Release ARM64
-
-Per la prima firma, aprire PowerShell nella cartella del progetto ed eseguire il comando seguente.
-
-```powershell
-.\tool\Build-GleamlistRelease.ps1 -CreateKeystore
-```
-
-Le password si digitano nel terminale locale. Il keystore PKCS12 e il file con il fingerprint pubblico sono in `%LOCALAPPDATA%\Gleamlist\Signing`, fuori dal progetto. Custodire una copia della chiave per firmare gli aggiornamenti. Per le build successive eseguire lo stesso script senza `-CreateKeystore`. Se la configurazione dedicata è già in un altro percorso, indicarla con `GLEAMLIST_SIGNING_PROPERTIES`.
-
-Lo script produce `output/release/Gleamlist-<versione>-arm64.apk` offuscato dopo i controlli su firma, manifest, ABI e allineamento statico a 16 KB. I simboli Dart rimangono in `build/release-symbols/<versione>` per diagnosticare errori della stessa build. La prova a runtime a 16 KB si svolge separatamente.
+Follow [AGENTS.md](AGENTS.md) for scope, localization and verification. Keep lockfiles and schema snapshots under version control. The [ignore rules](.gitignore) exclude local credentials, build products, previews and private reference files. App design and development by **Dan King**.

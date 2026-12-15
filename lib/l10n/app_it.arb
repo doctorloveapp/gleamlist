@@ -1,0 +1,231 @@
+{
+  "@@locale": "it",
+  "appName": "Gleamlist",
+  "settingsTitle": "Impostazioni",
+  "ocrImportMode": "Modalità di importazione OCR",
+  "ocrMerge": "Unisci",
+  "ocrReplace": "Sostituisci",
+  "autoAssignStores": "Assegnazione automatica ai supermercati",
+  "enabled": "Attiva",
+  "disabled": "Disattiva",
+  "settingsLoading": "Caricamento delle impostazioni",
+  "settingsLoadFailed": "Impossibile caricare le impostazioni.",
+  "retry": "Riprova",
+  "ocrProbeTitle": "Prova OCR",
+  "ocrProbeChooseImage": "Scegli screenshot",
+  "ocrProbeInstruction": "Scegli uno screenshot della lista Amazon per leggere il testo sul dispositivo.",
+  "ocrProbeReading": "Lettura dello screenshot",
+  "ocrProbeNoText": "Non è stato riconosciuto alcun testo.",
+  "ocrProbeInvalidImage": "L’immagine non è leggibile o è troppo grande.",
+  "ocrProbeUnavailable": "Il motore OCR non è disponibile su questo dispositivo.",
+  "ocrProbeFailed": "Impossibile leggere lo screenshot.",
+  "ocrProbeResult": "Testo riconosciuto",
+  "shoppingTitle": "Lista della spesa",
+  "shoppingEmpty": "La lista è vuota.",
+  "shoppingTitle": "Lista della spesa",
+  "aboutTitle": "Info",
+  "aboutRepository": "Repository GitHub",
+  "aboutRepositoryError": "Impossibile aprire il repository GitHub.",
+  "developerName": "Dan King",
+  "developerRole": "Sviluppatore",
+  "developerPortrait": "Ritratto di Dan King",
+  "shoppingPurchasedAnnouncement": "{product} spostato tra i prodotti acquistati.",
+  "@shoppingPurchasedAnnouncement": {"placeholders": {"product": {"type": "String"}}},
+  "shoppingNeededAnnouncement": "{product} da acquistare.",
+  "@shoppingNeededAnnouncement": {"placeholders": {"product": {"type": "String"}}},
+  "shoppingStoreChanged": "{product} assegnato a {store}.",
+  "@shoppingStoreChanged": {"placeholders": {"product": {"type": "String"}, "store": {"type": "String"}}},
+  "shoppingStoreCleared": "Assegnazione rimossa per {product}.",
+  "@shoppingStoreCleared": {"placeholders": {"product": {"type": "String"}}},
+  "purchased": "Prodotti acquistati",
+  "addProduct": "Aggiungi prodotto",
+  "productStore": "Supermercato",
+  "newProductHint": "Nome o quantità e prodotto",
+  "editProduct": "Modifica prodotto",
+  "productName": "Nome",
+  "quantity": "Quantità",
+  "quantityInvalid": "Inserisci una quantità positiva.",
+  "requiredName": "Inserisci il nome del prodotto.",
+  "unit": "Unità",
+  "noUnit": "Senza unità",
+  "department": "Reparto",
+  "departmentOrder": "Ordine dei reparti",
+  "save": "Salva",
+  "cancel": "Annulla",
+  "remove": "Elimina",
+  "undoRemoval": "Annulla eliminazione",
+  "shoppingError": "Impossibile aggiornare la lista. Riprova.",
+  "shoppingLoading": "Caricamento della lista",
+  "moveUp": "Sposta su",
+  "moveDown": "Sposta giù",
+  "markPurchased": "Segna come acquistato",
+  "markNeeded": "Riporta nella lista",
+  "depProduce": "Ortofrutta",
+  "depBakery": "Pane e forno",
+  "depDeli": "Gastronomia",
+  "depCuredMeatsAndCheeses": "Salumi e formaggi",
+  "depDairyEggsAndChilled": "Latticini, uova e frigo",
+  "depMeat": "Carne",
+  "depFish": "Pesce",
+  "depFrozen": "Surgelati",
+  "depPantry": "Dispensa",
+  "depDrinks": "Bevande",
+  "depHousehold": "Casa",
+  "depPersonalCare": "Persona",
+  "depOther": "Altro",
+  "unitG": "g",
+  "unitKg": "kg",
+  "unitMl": "ml",
+  "unitL": "l",
+  "unitPieces": "{count, plural, one{pezzo} other{pezzi}}",
+  "unitPacks": "{count, plural, one{confezione} other{confezioni}}",
+  "@unitPieces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@unitPacks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rowSemantics": "{product}, reparto {department}",
+  "@rowSemantics": {
+    "placeholders": {
+      "product": {
+        "type": "String"
+      },
+      "department": {
+        "type": "String"
+      }
+    }
+  }
+  ,
+  "stores": "Supermercati",
+  "addStore": "Aggiungi supermercato",
+  "editStore": "Modifica supermercato",
+  "storeName": "Nome del supermercato",
+  "storeNameRequired": "Inserisci il nome del supermercato.",
+  "duplicateStore": "Esiste già un supermercato con questo nome.",
+  "storeError": "Impossibile aggiornare il supermercato.",
+  "storeLogo": "Scegli logo",
+  "removeLogo": "Rimuovi logo",
+  "invalidLogo": "Immagine non leggibile o troppo grande.",
+  "removeStorePrompt": "Eliminare questo supermercato? I prodotti resteranno nella lista.",
+  "noStores": "Nessun supermercato configurato.",
+  "noStore": "Nessun supermercato",
+  "chooseStore": "Scegli supermercato",
+  "storeAssignment": "Assegna a {store}",
+  "removeStoreAssignment": "Rimuovi assegnazione a {store}",
+  "learnedStores": "Associazioni apprese",
+  "noAssociations": "Nessuna associazione appresa.",
+  "pinnedStore": "Destinazione fissata",
+  "noPinnedStore": "Usa le osservazioni",
+  "resetAssociation": "Azzera associazione",
+  "resetAllAssociations": "Azzera tutte le associazioni",
+  "resetAllPrompt": "Azzerare le associazioni apprese?",
+  "associationVotes": "{supporting} su {total} osservazioni",
+  "unreliableAssociation": "Nessuna destinazione affidabile",
+  "@storeAssignment": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "@removeStoreAssignment": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "@associationVotes": {
+    "placeholders": {
+      "supporting": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
+  ,
+  "importScreenshots": "Importa screenshot",
+  "importingScreenshots": "Lettura degli screenshot in corso",
+  "importProgress": "Screenshot letti {done} di {total}",
+  "@importProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "importNoProducts": "Nessun prodotto riconosciuto. La lista è rimasta intatta.",
+  "importFailed": "Importazione interrotta. Scegli di nuovo gli screenshot.",
+  "importApplied": "{count, plural, one{# riga di prodotto riconosciuta} other{# righe di prodotto riconosciute}}",
+  "@importApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importPartial": "Importazione parziale",
+  "importUndo": "Annulla importazione",
+  "importUndoHint": "Puoi annullare fino alla prossima modifica della spesa.",
+  "importScreenIssue": "Screenshot {number} · {detail}",
+  "@importScreenIssue": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "screenUnreadable": "immagine non leggibile",
+  "screenNoRows": "nessuna riga di prodotto",
+  "screenTop": "zona alta non letta",
+  "screenMiddle": "zona centrale non letta",
+  "screenBottom": "zona bassa non letta",
+  "rememberOcrCorrection": "Ricorda correzione OCR",
+  "ocrAliases": "Correzioni OCR",
+  "noOcrAliases": "Nessuna correzione OCR salvata.",
+  "ocrCorrectedName": "Nome corretto",
+  "sharePdf": "Condividi PDF",
+  "sharePdfError": "Impossibile condividere il PDF. Riprova.",
+  "shoppingPdfDate": "{date}",
+  "@shoppingPdfDate": {
+    "placeholders": {
+      "date": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
+  "backupExport": "Esporta impostazioni",
+  "backupRestore": "Ripristina impostazioni",
+  "backupRestoreDescription": "Sostituisce le impostazioni dal file scelto. I prodotti e le spunte restano nella lista.",
+  "backupWorking": "Operazione sulle impostazioni in corso",
+  "backupSaved": "Backup delle impostazioni salvato.",
+  "backupRestored": "Impostazioni ripristinate.",
+  "backupInvalid": "Backup non valido. Scegli un file Gleamlist fino a 64 MiB.",
+  "backupSaveError": "Impossibile salvare il backup.",
+  "backupRestoreError": "Impossibile ripristinare le impostazioni.",
+  "shoppingPdfFile": "{name}-{day}.pdf",
+  "@shoppingPdfFile": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "day": {"type": "String"}
+    }
+  }
+}

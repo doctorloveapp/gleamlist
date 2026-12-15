@@ -1,0 +1,3 @@
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="shopping_pdf" path="shopping-pdf/" />
+</paths>

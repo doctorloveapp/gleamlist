@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gleamlist_surface">#FCFDFF</color>
+    <color name="gleamlist_icon_background">#073156</color>
+    <style name="GleamlistWindow" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/gleamlist_surface</item>
+        <item name="android:statusBarColor">@color/gleamlist_surface</item>
+        <item name="android:navigationBarColor">@color/gleamlist_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="LaunchTheme" parent="GleamlistWindow">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
+    <style name="NormalTheme" parent="GleamlistWindow" />
+</resources>

@@ -1,0 +1,31 @@
+enum DepartmentId {
+  produce,
+  bakery,
+  deli,
+  curedMeatsAndCheeses,
+  dairyEggsAndChilled,
+  meat,
+  fish,
+  frozen,
+  pantry,
+  drinks,
+  household,
+  personalCare,
+  other,
+}
+
+const departmentColors = [
+  0xFFEAF7EF,
+  0xFFFFF2DF,
+  0xFFFBEDE7,
+  0xFFF8EDF5,
+  0xFFEAF4FD,
+  0xFFFCEBEA,
+  0xFFEAF7F8,
+  0xFFF0EDFD,
+  0xFFF8F3DE,
+  0xFFEEF2FC,
+  0xFFEAF5F0,
+  0xFFF9EFF6,
+  0xFFF1F3F6,
+];
