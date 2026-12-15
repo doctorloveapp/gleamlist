@@ -7,9 +7,26 @@ import '../../design_system/gleam_surfaces.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../shopping/presentation/shopping_chrome.dart';
 
-class AboutPage extends StatelessWidget {
+class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
+
+  @override
+  State<AboutPage> createState() => _AboutPageState();
+}
+
+class _AboutPageState extends State<AboutPage> {
   static const _repository = MethodChannel('com.danilo.gleamlist/repository');
+  late final _version = _installedVersion();
+
+  Future<String?> _installedVersion() async {
+    try {
+      return (await _repository.invokeMethod<String>(
+        'installedVersion',
+      ))?.split('+').first;
+    } on Exception {
+      return null;
+    }
+  }
 
   Future<void> _openRepository(BuildContext context) async {
     try {
@@ -49,7 +66,15 @@ class AboutPage extends StatelessWidget {
                       const GleamLogo(size: 38),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(strings.appName, style: text.titleLarge),
+                        child: FutureBuilder<String?>(
+                          future: _version,
+                          builder: (context, snapshot) => Text(
+                            snapshot.data == null
+                                ? strings.appName
+                                : strings.aboutAppVersion(snapshot.data!),
+                            style: text.titleLarge,
+                          ),
+                        ),
                       ),
                     ],
                   ),

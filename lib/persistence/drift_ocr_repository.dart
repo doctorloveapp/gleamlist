@@ -9,8 +9,7 @@ import '../settings/domain/shopping_preferences.dart';
 import 'app_database.dart';
 import 'drift_shopping_repository.dart';
 
-typedef _IncomingItem = ({ProductInput input, String key, String sourceKey});
-typedef _MatchKey = ({String name, String? decimal, String? unit});
+typedef _IncomingItem = ({ProductInput input, String sourceKey});
 
 class DriftOcrRepository {
   DriftOcrRepository(this._db, this._shopping, this._lexicon);
@@ -93,14 +92,27 @@ class DriftOcrRepository {
       final mode =
           (await _db.select(_db.preferences).getSingle()).ocrImportMode;
       final replace = mode == OcrImportMode.replace;
-      final toAdd = replace ? incoming : _unmatched(incoming, current);
       final partial = payload.issues.isNotEmpty;
-      final changed = replace || toAdd.isNotEmpty;
       final priorDeletion =
           (await _db.select(_db.shoppingStates).getSingle()).deletedItem;
       if (replace) await _db.delete(_db.shoppingItems).go();
-      for (final row in toAdd) {
-        await _shopping.insertNewItem(row.input, ocrSourceKey: row.sourceKey);
+      var added = 0;
+      var changed = replace;
+      // Specific amounts claim their rows before any incomplete entries.
+      final ordered = incoming.indexed.toList()
+        ..sort((a, b) {
+          final byCompleteness = _completeness(
+            b.$2.input,
+          ).compareTo(_completeness(a.$2.input));
+          return byCompleteness == 0 ? a.$1.compareTo(b.$1) : byCompleteness;
+        });
+      for (final (_, row) in ordered) {
+        final result = await _shopping.reconcileActiveProduct(
+          row.input,
+          ocrSourceKey: row.sourceKey,
+        );
+        if (result == ProductWrite.added) added++;
+        if (result != ProductWrite.unchanged) changed = true;
       }
       if (partial || changed) {
         await _db
@@ -137,11 +149,7 @@ class DriftOcrRepository {
                   : const Value.absent(),
             ),
           );
-      return (
-        recognized: incoming.length,
-        added: toAdd.length,
-        changed: changed,
-      );
+      return (recognized: incoming.length, added: added, changed: changed);
     });
   }
 
@@ -188,7 +196,6 @@ class DriftOcrRepository {
       if (key.isEmpty) continue;
       incoming.add((
         input: (name: name, decimal: parsed.decimal, unit: parsed.unit),
-        key: key,
         sourceKey: sourceKey,
       ));
     }
@@ -196,45 +203,5 @@ class DriftOcrRepository {
   }
 }
 
-List<_IncomingItem> _unmatched(
-  List<_IncomingItem> rows,
-  List<ShoppingItem> existing,
-) {
-  final exact = <_MatchKey, List<String>>{};
-  final byName = <String, List<String>>{};
-  for (final item in existing.where((item) => item.checkedOrder == null)) {
-    (exact[(
-              name: item.normalizedName,
-              decimal: item.quantityDecimal,
-              unit: item.unitId,
-            )] ??=
-            [])
-        .add(item.id);
-    (byName[item.normalizedName] ??= []).add(item.id);
-  }
-  final consumed = <String>{};
-  final matched = <int>{};
-  for (final (position, row) in rows.indexed) {
-    final candidates =
-        exact[(
-          name: row.key,
-          decimal: row.input.decimal,
-          unit: row.input.unit?.name,
-        )] ??
-        [];
-    final id = candidates.where((id) => !consumed.contains(id)).firstOrNull;
-    if (id != null && consumed.add(id)) matched.add(position);
-  }
-  // A screenshot often gives only the name. Keep a manually set amount in that case.
-  for (final (position, row) in rows.indexed) {
-    if (matched.contains(position) || row.input.decimal != null) continue;
-    final id = (byName[row.key] ?? [])
-        .where((id) => !consumed.contains(id))
-        .firstOrNull;
-    if (id != null && consumed.add(id)) matched.add(position);
-  }
-  return [
-    for (final (position, row) in rows.indexed)
-      if (!matched.contains(position)) row,
-  ];
-}
+int _completeness(ProductInput input) =>
+    (input.decimal == null ? 0 : 1) + (input.unit == null ? 0 : 1);

@@ -255,7 +255,22 @@ class AppLocalizationsIt extends AppLocalizations {
   String get unitMl => 'ml';
 
   @override
-  String get unitL => 'l';
+  String get unitL => 'L';
+
+  @override
+  String get productAlreadyInList => 'Prodotto già in lista';
+
+  @override
+  String get productCompleted => 'Prodotto aggiornato';
+
+  @override
+  String get productQuantityConflict =>
+      'La quantità o l’unità nel nome è diversa da quella nei campi. Correggi il nome o i campi prima di salvare.';
+
+  @override
+  String aboutAppVersion(String version) {
+    return 'Gleamlist Ver $version';
+  }
 
   @override
   String unitPieces(int count) {

@@ -114,11 +114,15 @@ SettingsBackup decodeSettingsBackup(Uint8List bytes) {
 }
 
 SettingsBackup _decodeSettings(Object? raw, {required int version}) {
+  final hasUpdatePreference =
+      version == 2 &&
+      raw is Map<String, Object?> &&
+      raw.containsKey('checkUpdatesOnStartup');
   final data = _object(raw, {
     'departmentOrder',
     'stores',
     'autoAssignStores',
-    if (version == 2) 'checkUpdatesOnStartup',
+    if (hasUpdatePreference) 'checkUpdatesOnStartup',
     'ocrImportMode',
     'storeAssociations',
     'departmentOverrides',
@@ -213,7 +217,9 @@ SettingsBackup _decodeSettings(Object? raw, {required int version}) {
   }
   final automatic = data['autoAssignStores'];
   if (automatic is! bool) _invalid('autoAssignStores');
-  final checkUpdates = version == 1 ? false : data['checkUpdatesOnStartup'];
+  final checkUpdates = hasUpdatePreference
+      ? data['checkUpdatesOnStartup']
+      : true;
   if (checkUpdates is! bool) _invalid('checkUpdatesOnStartup');
   return (
     departmentOrder: departments,

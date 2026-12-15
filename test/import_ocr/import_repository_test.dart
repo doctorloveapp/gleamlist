@@ -22,6 +22,54 @@ void main() {
   );
   const partial = [(screenshot: 2, kind: ImportIssueKind.bottom)];
 
+  test(
+    'deduplicates across screenshots and completes existing rows in merge and replace',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final shopping = DriftShoppingRepository(db, lexicon);
+      final imports = DriftOcrRepository(db, shopping, lexicon);
+      await shopping.add('latte');
+      await shopping.add('Sale');
+      final existing = (await shopping.read()).active.first;
+      final service = AmazonImportService(
+        lexicon,
+        scan: (bytes) async => (
+          rows: bytes.first == 1
+              ? ['LATTE', 'Tritato', 'Tritato 500g']
+              : ['Latte 1 L', 'Tritato 1kg', 'Latte intero'],
+          issues: <ImportIssueKind>{},
+        ),
+      );
+      final payload = await service.read([
+        XFile.fromData(Uint8List.fromList([1])),
+        XFile.fromData(Uint8List.fromList([2])),
+      ]);
+      final result = await imports.commit(await imports.begin(), payload);
+      expect(result.added, 3);
+      final merged = (await shopping.read()).active;
+      final completed = merged.singleWhere(
+        (item) => item.normalizedName == 'latte',
+      );
+      expect(completed.id, existing.id);
+      expect((completed.quantityDecimal, completed.unitId), ('1', 'l'));
+      expect(
+        merged
+            .where((item) => item.normalizedName == 'tritato')
+            .map((item) => item.quantityDecimal),
+        ['500', '1'],
+      );
+      await DriftPreferencesRepository(db).setImportMode(OcrImportMode.replace);
+      expect((await imports.commit(await imports.begin(), payload)).added, 4);
+      expect(
+        (await shopping.read()).active.any(
+          (item) => item.normalizedName == 'sale',
+        ),
+        isFalse,
+      );
+    },
+  );
+
   test('a recovered picker result completes its pending batch once', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -95,12 +143,12 @@ void main() {
             'Mozzarelle',
           ], []),
         );
-        expect(result.added, repeat == 0 ? 3 : 0);
+        expect(result.added, repeat == 0 ? 2 : 0);
         final list = await shopping.read();
         expect(list.purchased.single.id, sale.id);
         expect(
           list.active.where((row) => row.normalizedName == 'mozzarelle'),
-          hasLength(2),
+          hasLength(1),
         );
         expect(
           list.active.where((row) => row.normalizedName == 'sale'),

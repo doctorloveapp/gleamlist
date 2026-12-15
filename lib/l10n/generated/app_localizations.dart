@@ -559,8 +559,32 @@ abstract class AppLocalizations {
   /// No description provided for @unitL.
   ///
   /// In it, this message translates to:
-  /// **'l'**
+  /// **'L'**
   String get unitL;
+
+  /// No description provided for @productAlreadyInList.
+  ///
+  /// In it, this message translates to:
+  /// **'Prodotto già in lista'**
+  String get productAlreadyInList;
+
+  /// No description provided for @productCompleted.
+  ///
+  /// In it, this message translates to:
+  /// **'Prodotto aggiornato'**
+  String get productCompleted;
+
+  /// No description provided for @productQuantityConflict.
+  ///
+  /// In it, this message translates to:
+  /// **'La quantità o l’unità nel nome è diversa da quella nei campi. Correggi il nome o i campi prima di salvare.'**
+  String get productQuantityConflict;
+
+  /// No description provided for @aboutAppVersion.
+  ///
+  /// In it, this message translates to:
+  /// **'Gleamlist Ver {version}'**
+  String aboutAppVersion(String version);
 
   /// No description provided for @unitPieces.
   ///

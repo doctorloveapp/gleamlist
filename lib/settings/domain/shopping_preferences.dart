@@ -4,7 +4,7 @@ final class ShoppingPreferences {
   const ShoppingPreferences({
     this.ocrImportMode = OcrImportMode.merge,
     this.autoAssignStores = false,
-    this.checkUpdatesOnStartup = false,
+    this.checkUpdatesOnStartup = true,
   });
 
   final OcrImportMode ocrImportMode;

@@ -8,6 +8,7 @@ import '../../design_system/gleamlist_theme.dart';
 import '../../design_system/gleam_surfaces.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../persistence/app_database.dart';
+import '../../persistence/drift_shopping_repository.dart';
 import '../../pdf/share_shopping_pdf_button.dart';
 import '../../ocr/presentation/shopping_import_controls.dart';
 import '../domain/shopping_list_projection.dart';
@@ -48,17 +49,39 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     }
   }
 
-  void _edit(
+  Future<void> _edit(
     BuildContext context,
     WidgetRef ref, {
     ShoppingItem? item,
     List<Store> stores = const [],
-  }) {
+  }) async {
     final repository = ref.read(shoppingRepositoryProvider);
-    showGleamSheet<void>(
+    final result = await showGleamSheet<ProductWrite>(
       context,
       (_) => ProductEditor(repository: repository, item: item, stores: stores),
     );
+    if (!context.mounted || result == null || result == ProductWrite.added) {
+      return;
+    }
+    final strings = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            MediaQuery.textScalerOf(context).scale(14) > 20 ? 174 : 104,
+          ),
+          content: Text(
+            result == ProductWrite.updated
+                ? strings.productCompleted
+                : strings.productAlreadyInList,
+          ),
+        ),
+      );
   }
 
   @override

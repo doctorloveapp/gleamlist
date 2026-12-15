@@ -67,6 +67,7 @@ class AppDatabase extends _$AppDatabase {
             id: const Value(1),
             ocrImportMode: defaults.ocrImportMode,
             autoAssignStores: defaults.autoAssignStores,
+            checkUpdatesOnStartup: Value(defaults.checkUpdatesOnStartup),
           ),
         );
       });
@@ -94,6 +95,9 @@ class AppDatabase extends _$AppDatabase {
           preferences,
           preferences.checkUpdatesOnStartup,
         );
+        await update(
+          preferences,
+        ).write(const PreferencesCompanion(checkUpdatesOnStartup: Value(true)));
       });
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

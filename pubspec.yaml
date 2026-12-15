@@ -1,7 +1,7 @@
 name: gleamlist
 description: Lista della spesa personale per Android.
 publish_to: none
-version: 1.1.2+10
+version: 1.2.1+11
 
 environment:
   sdk: '>=3.10.4 <3.11.0'

@@ -1,11 +1,15 @@
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gleamlist/classification/shopping_lexicon.dart';
 import 'package:gleamlist/ocr/domain/amazon_rows.dart';
 import 'package:gleamlist/ocr/domain/checkbox_detection.dart';
 import 'package:gleamlist/ocr/domain/ocr_geometry.dart';
 import 'package:gleamlist/ocr/domain/screenshot_overlap.dart';
+import 'package:gleamlist/persistence/app_database.dart';
+import 'package:gleamlist/persistence/drift_ocr_repository.dart';
+import 'package:gleamlist/persistence/drift_shopping_repository.dart';
 
 const products = [
   'Aglio',
@@ -75,6 +79,27 @@ void main() {
       expect(result, products);
       expect(result.where((row) => row == 'Mozzarelle'), hasLength(2));
       expect(result.where((row) => row == 'Sale'), hasLength(1));
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final lexicon = Future.value(
+        ShoppingLexicon.fromJson(
+          File('assets/locales/it/shopping.json').readAsStringSync(),
+        ),
+      );
+      final shopping = DriftShoppingRepository(db, lexicon);
+      final importer = DriftOcrRepository(db, shopping, lexicon);
+      final imported = await importer.commit(
+        await importer.begin(),
+        ImportPayload(result.whereType<String>().toList(), []),
+      );
+      expect(imported.recognized, 30);
+      expect(imported.added, 29);
+      expect(
+        (await shopping.read()).active.where(
+          (item) => item.name == 'Mozzarelle',
+        ),
+        hasLength(1),
+      );
       final regions = amazonRegions(
         geometry.boxes,
         geometry.width,

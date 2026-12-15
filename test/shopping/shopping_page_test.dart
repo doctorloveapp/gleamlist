@@ -12,7 +12,7 @@ import 'package:gleamlist/persistence/drift_shopping_repository.dart';
 
 void main() {
   testWidgets(
-    'manual flow keeps input open, shows colored rows and moves purchased items',
+    'manual add closes on keyboard and button, and a duplicate returns to the list',
     (tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
@@ -29,22 +29,56 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      for (final (index, input) in [
+        'mozzarella 500g',
+        'banana',
+        'MOZZARELLA',
+      ].indexed) {
+        await tester.tap(find.text('Aggiungi prodotto'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField).first, input);
+        if (index == 1) {
+          await tester.tap(find.text('Aggiungi prodotto').last);
+        } else {
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(TextFormField), findsNothing);
+      }
+      expect(find.text('Prodotto già in lista'), findsOneWidget);
       await tester.tap(find.text('Aggiungi prodotto'));
       await tester.pumpAndSettle();
-      for (final input in ['500 g mozzarella', 'banana']) {
-        await tester.enterText(find.byType(TextFormField), input);
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pumpAndSettle();
-        expect(
-          tester
-              .widget<TextFormField>(find.byType(TextFormField))
-              .controller!
-              .text,
-          isEmpty,
-        );
-      }
-      Navigator.of(tester.element(find.byType(TextFormField))).pop();
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'banana 2 pezzi',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.text('Prodotto aggiornato'), findsOneWidget);
+      expect(find.text('2 pezzi'), findsOneWidget);
+
+      await tester.tap(find.text('Aggiungi prodotto'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).last, '450');
+      await tester.enterText(find.byType(TextFormField).first, 'Tritato 500g');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('diversa da quella nei campi'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).last)
+            .controller!
+            .text,
+        '450',
+      );
+      await tester.enterText(find.byType(TextFormField).first, 'Tritato');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextFormField), findsNothing);
 
       expect(find.text('500 g'), findsOneWidget);
       expect(find.text('Ortofrutta'), findsNothing);

@@ -169,7 +169,10 @@ void main() {
       final invalid = <Uint8List>[utf8.encode('{"format":')];
       for (final mutate in <void Function(Map<String, Object?>)>[
         (root) => root['schemaVersion'] = 3,
-        (root) => root['schemaVersion'] = 2,
+        (root) {
+          root['schemaVersion'] = 2;
+          _settings(root)['checkUpdatesOnStartup'] = 'false';
+        },
         (root) => _settings(root).remove('ocrAliases'),
         (root) => _settings(root)['shoppingItems'] = [],
         (root) => _settings(root)['autoAssignStores'] = 1,
@@ -275,26 +278,29 @@ void main() {
     },
   );
 
-  test('restoring the v1 backup turns update checks off', () async {
-    final v1 = _fixtureJson();
-    final v2 = {
-      ...v1,
-      'schemaVersion': 2,
-      'settings': {..._settings(v1)},
-    };
-    expect(() => decodeSettingsBackup(_bytes(v2)), throwsFormatException);
-    _settings(v2)['checkUpdatesOnStartup'] = true;
-    await backups.restoreBackup(_bytes(v2));
-    expect(
-      (await db.select(db.preferences).getSingle()).checkUpdatesOnStartup,
-      isTrue,
-    );
-    await backups.restoreBackup(_bytes(v1));
-    expect(
-      (await db.select(db.preferences).getSingle()).checkUpdatesOnStartup,
-      isFalse,
-    );
-  });
+  test(
+    'restores explicit off and enables updates if the preference is absent',
+    () async {
+      final v1 = _fixtureJson();
+      final v2 = {
+        ...v1,
+        'schemaVersion': 2,
+        'settings': {..._settings(v1)},
+      };
+      expect(decodeSettingsBackup(_bytes(v2)).checkUpdatesOnStartup, isTrue);
+      _settings(v2)['checkUpdatesOnStartup'] = false;
+      await backups.restoreBackup(_bytes(v2));
+      expect(
+        (await db.select(db.preferences).getSingle()).checkUpdatesOnStartup,
+        isFalse,
+      );
+      await backups.restoreBackup(_bytes(v1));
+      expect(
+        (await db.select(db.preferences).getSingle()).checkUpdatesOnStartup,
+        isTrue,
+      );
+    },
+  );
 
   test(
     'a restored vote keeps its key if the current product was renamed',

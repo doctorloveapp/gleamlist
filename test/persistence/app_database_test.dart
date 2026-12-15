@@ -20,7 +20,7 @@ void main() {
   });
 
   test(
-    'v3 migration preserves preferences and defaults updates to off',
+    'v3 migration preserves preferences and enables missing update preference',
     () async {
       final verifier = SchemaVerifier(GeneratedHelper());
       final fixture = await verifier.schemaAt(3);
@@ -31,7 +31,7 @@ void main() {
       addTearDown(database.close);
       await verifier.migrateAndValidate(database, 4);
       final prefs = await database.select(database.preferences).getSingle();
-      expect(prefs.checkUpdatesOnStartup, isFalse);
+      expect(prefs.checkUpdatesOnStartup, isTrue);
       expect(prefs.ocrImportMode, OcrImportMode.replace);
       expect(prefs.autoAssignStores, isTrue);
     },
@@ -75,7 +75,7 @@ void main() {
       ).watch().first;
       expect(preferences.ocrImportMode, OcrImportMode.merge);
       expect(preferences.autoAssignStores, isFalse);
-      expect(preferences.checkUpdatesOnStartup, isFalse);
+      expect(preferences.checkUpdatesOnStartup, isTrue);
 
       final departments = await (database.select(
         database.departments,

@@ -21,11 +21,62 @@ void main() {
       unit: ShoppingUnit.packs,
     ));
     expect(lexicon.parse('0,500 kg farina').decimal, '0.5');
-    for (final text in ['2 in 1 shampoo', '0 latte', '0,5', 'Farina 00']) {
+    for (final input in ['Tritato 500g', '500g Tritato']) {
+      expect(lexicon.parse(input), (
+        name: 'Tritato',
+        decimal: '500',
+        unit: ShoppingUnit.g,
+      ));
+    }
+    expect(lexicon.parse('Latte 1,5L'), (
+      name: 'Latte',
+      decimal: '1.5',
+      unit: ShoppingUnit.l,
+    ));
+    for (final text in [
+      '2 in 1 shampoo',
+      '0 latte',
+      '0,5',
+      'Farina 00',
+      '7 Up',
+    ]) {
       expect(lexicon.parse(text).name, text);
       expect(lexicon.parse(text).decimal, isNull);
     }
   });
+
+  test(
+    'manual additions complete matching rows and preserve different quantities',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repository = DriftShoppingRepository(db, Future.value(lexicon));
+      Future<ProductWrite> add(String raw) =>
+          repository.addProduct(lexicon.parse(raw));
+      expect(await add('LATTE'), ProductWrite.added);
+      final existing = (await repository.read()).active.single;
+      await repository.stores.save('Coop', null);
+      final store = (await repository.stores.read()).single;
+      await repository.assignStore(existing.id, store.id);
+      expect(await add('Latte 1L'), ProductWrite.updated);
+      expect(await add('latte'), ProductWrite.unchanged);
+      final complete = (await repository.read()).active.single;
+      expect(complete.id, existing.id);
+      expect(complete.storeId, store.id);
+      expect(complete.departmentId, existing.departmentId);
+      expect((complete.quantityDecimal, complete.unitId), ('1', 'l'));
+      await repository.setPurchased(existing.id, true);
+      expect(await add('latte'), ProductWrite.added);
+      expect(await add('latte'), ProductWrite.unchanged);
+      expect((await repository.read()).purchased.single.id, existing.id);
+      expect(await add('Tritato 500g'), ProductWrite.added);
+      expect(await add('Tritato 1kg'), ProductWrite.added);
+      expect(await add('Tritato'), ProductWrite.unchanged);
+      expect(await add('Latte senza lattosio'), ProductWrite.added);
+      expect(await add('Latte intero'), ProductWrite.added);
+      expect((await repository.read()).active, hasLength(5));
+    },
+  );
 
   test('classifies whole tokens, qualifiers and specific phrases', () {
     expect(lexicon.classify('piselli'), DepartmentId.produce);

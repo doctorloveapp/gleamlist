@@ -41,6 +41,17 @@ class _ProductEditorState extends State<ProductEditor> {
   bool _busy = false;
   bool _error = false;
   bool _rememberOcr = false;
+  bool _quantityConflict = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_nameFocusChanged);
+  }
+
+  void _nameFocusChanged() {
+    if (!_focus.hasFocus && !_busy) _parseName();
+  }
 
   @override
   void didChangeDependencies() {
@@ -65,22 +76,20 @@ class _ProductEditorState extends State<ProductEditor> {
   Future<void> _submit() async {
     if (_busy || !_form.currentState!.validate()) return;
     final item = widget.item;
-    final decimal = quantityDecimal(_quantity.text);
     await _run(() async {
+      if (!await _parseName() || !mounted) return;
+      final decimal = quantityDecimal(_quantity.text);
+      final input = (name: _name.text, decimal: decimal, unit: _unit);
+      if (!_form.currentState!.validate()) return;
       if (item == null) {
-        await widget.repository.add(_name.text);
+        final result = await widget.repository.addProduct(input);
         if (mounted) {
-          _name.clear();
-          _focus.requestFocus();
+          Navigator.of(context).pop(result);
         }
       } else {
         await widget.repository.edit(
           item,
-          (
-            name: _name.text,
-            decimal: decimal,
-            unit: decimal == null ? null : _unit,
-          ),
+          input,
           _department,
           rememberOcr: _rememberOcr,
           assignment: _storeId == item.storeId ? null : (storeId: _storeId),
@@ -88,6 +97,31 @@ class _ProductEditorState extends State<ProductEditor> {
         if (mounted) Navigator.of(context).pop();
       }
     });
+  }
+
+  Future<bool> _parseName() async {
+    final raw = _name.text;
+    if (raw == widget.item?.name) return true;
+    final parsed = await widget.repository.parse(raw);
+    if (!mounted || raw != _name.text) return false;
+    final amount = _quantity.text.trim();
+    final conflict =
+        (parsed.decimal != null &&
+            amount.isNotEmpty &&
+            quantityDecimal(amount) != parsed.decimal) ||
+        (parsed.unit != null && _unit != null && _unit != parsed.unit);
+    setState(() {
+      _quantityConflict = conflict;
+      if (conflict || parsed.decimal == null) return;
+      _name.text = parsed.name;
+      if (amount.isEmpty) {
+        _quantity.text = AppLocalizations.of(
+          context,
+        ).displayDecimal(parsed.decimal!);
+      }
+      _unit ??= parsed.unit;
+    });
+    return !conflict;
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -154,7 +188,7 @@ class _ProductEditorState extends State<ProductEditor> {
                   : null,
               onFieldSubmitted: (_) => _submit(),
             ),
-            if (item != null) ...[
+            ...[
               const SizedBox(height: 12),
               TextFormField(
                 controller: _quantity,
@@ -181,17 +215,20 @@ class _ProductEditorState extends State<ProductEditor> {
                 onSelected: (value) => setState(() => _unit = value),
               ),
               const SizedBox(height: 12),
-              _selector<DepartmentId>(
-                label: strings.department,
-                icon: Icons.grid_view_rounded,
-                current: _department ?? item.departmentId,
-                options: DepartmentId.values,
-                optionLabel: strings.departmentName,
-                onSelected: (value) => setState(() => _department = value),
-              ),
-              const SizedBox(height: 16),
-              _storeChoices(strings),
-              if (item.ocrSourceKey != null)
+              if (item != null)
+                _selector<DepartmentId>(
+                  label: strings.department,
+                  icon: Icons.grid_view_rounded,
+                  current: _department ?? item.departmentId,
+                  options: DepartmentId.values,
+                  optionLabel: strings.departmentName,
+                  onSelected: (value) => setState(() => _department = value),
+                ),
+              if (item != null) ...[
+                const SizedBox(height: 16),
+                _storeChoices(strings),
+              ],
+              if (item?.ocrSourceKey != null)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(strings.rememberOcrCorrection),
@@ -202,6 +239,11 @@ class _ProductEditorState extends State<ProductEditor> {
                             setState(() => _rememberOcr = value ?? false),
                 ),
             ],
+            if (_quantityConflict)
+              Semantics(
+                liveRegion: true,
+                child: Text(strings.productQuantityConflict),
+              ),
             if (_error)
               Semantics(liveRegion: true, child: Text(strings.shoppingError)),
           ],

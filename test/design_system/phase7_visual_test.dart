@@ -237,7 +237,7 @@ void main() {
     tester.view.resetDevicePixelRatio();
   });
 
-  testWidgets('Info opens the GitHub repository through the external adapter', (
+  testWidgets('Info shows the installed version without its build number', (
     tester,
   ) async {
     const channel = MethodChannel('com.danilo.gleamlist/repository');
@@ -245,7 +245,7 @@ void main() {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
-      return null;
+      return call.method == 'installedVersion' ? '1.2.1+11' : null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     await tester.pumpWidget(
@@ -257,12 +257,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Gleamlist Ver 1.2.1'), findsOneWidget);
     final link = find.text('Repository GitHub');
     expect(find.text('github.com/doctorloveapp/gleamlist'), findsOneWidget);
     await tester.ensureVisible(link);
     await tester.tap(link);
     await tester.pumpAndSettle();
-    expect(calls, ['open']);
+    expect(calls, ['installedVersion', 'open']);
   });
 
   test(

@@ -9,6 +9,8 @@ import 'app_database.dart';
 import 'drift_store_repository.dart';
 import 'tables/shopping_tables.dart';
 
+enum ProductWrite { added, updated, unchanged }
+
 class DriftShoppingRepository {
   DriftShoppingRepository(this._db, this._lexicon)
     : stores = DriftStoreRepository(_db);
@@ -43,14 +45,71 @@ class DriftShoppingRepository {
       .asyncMap((_) => read());
 
   Future<void> add(String raw) async {
-    final lexicon = await _lexicon;
-    final input = lexicon.parse(raw);
+    await addProduct(await parse(raw));
+  }
+
+  Future<ProductInput> parse(String raw) async => (await _lexicon).parse(raw);
+
+  Future<ProductWrite> addProduct(ProductInput input) =>
+      _db.transaction(() async {
+        final result = await reconcileActiveProduct(input);
+        if (result != ProductWrite.unchanged) await _db.clearImportUndo();
+        return result;
+      });
+
+  // Both entry points call this inside their transaction.
+  Future<ProductWrite> reconcileActiveProduct(
+    ProductInput input, {
+    String? ocrSourceKey,
+  }) async {
     final key = productKey(input.name);
-    if (key.isEmpty) return;
-    await _db.transaction(() async {
-      await insertNewItem(input);
-      await _db.clearImportUndo();
-    });
+    if (key.isEmpty) return ProductWrite.unchanged;
+    final current =
+        await (_db.select(_db.shoppingItems)
+              ..where(
+                (row) =>
+                    row.normalizedName.equals(key) & row.checkedOrder.isNull(),
+              )
+              ..orderBy([(row) => OrderingTerm.asc(row.insertionOrder)]))
+            .get();
+    if (input.decimal == null && input.unit == null && current.isNotEmpty) {
+      return ProductWrite.unchanged;
+    }
+    final unit = input.unit?.name;
+    final compatible = current
+        .where(
+          (row) =>
+              (input.decimal == null ||
+                  row.quantityDecimal == input.decimal ||
+                  (row.quantityDecimal == null && row.quantityText == null)) &&
+              (unit == null || row.unitId == null || row.unitId == unit),
+        )
+        .toList();
+    if (compatible.any(
+      (row) =>
+          (input.decimal == null || row.quantityDecimal == input.decimal) &&
+          (unit == null || row.unitId == unit),
+    )) {
+      return ProductWrite.unchanged;
+    }
+    if (compatible.isNotEmpty) {
+      final shapes = compatible
+          .map((row) => (row.quantityDecimal, row.unitId, row.quantityText))
+          .toSet();
+      if (shapes.length > 1) return ProductWrite.unchanged;
+      final row = compatible.first;
+      await (_db.update(
+        _db.shoppingItems,
+      )..where((item) => item.id.equals(row.id))).write(
+        ShoppingItemsCompanion(
+          quantityDecimal: Value(row.quantityDecimal ?? input.decimal),
+          unitId: Value(row.unitId ?? unit),
+        ),
+      );
+      return ProductWrite.updated;
+    }
+    await insertNewItem(input, ocrSourceKey: ocrSourceKey);
+    return ProductWrite.added;
   }
 
   // Called within the transaction of a manual add or a completed import.

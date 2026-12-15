@@ -84,7 +84,12 @@
   "unitG": "g",
   "unitKg": "kg",
   "unitMl": "ml",
-  "unitL": "l",
+  "unitL": "L",
+  "productAlreadyInList": "Prodotto già in lista",
+  "productCompleted": "Prodotto aggiornato",
+  "productQuantityConflict": "La quantità o l’unità nel nome è diversa da quella nei campi. Correggi il nome o i campi prima di salvare.",
+  "aboutAppVersion": "Gleamlist Ver {version}",
+  "@aboutAppVersion": {"placeholders": {"version": {"type": "String"}}},
   "unitPieces": "{count, plural, one{pezzo} other{pezzi}}",
   "unitPacks": "{count, plural, one{confezione} other{confezioni}}",
   "@unitPieces": {
