@@ -12,6 +12,7 @@ class MainActivity : FlutterActivity() {
     private var pdfChannel: PdfShareChannel? = null
     private var backupChannel: SettingsBackupChannel? = null
     private var repositoryChannel: MethodChannel? = null
+    private val stableReleaseTag = Regex("(GleamlistVer|v)?[0-9]+\\.[0-9]+\\.[0-9]+", RegexOption.IGNORE_CASE)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -22,13 +23,30 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger, "com.danilo.gleamlist/repository",
         ).apply {
             setMethodCallHandler { call, result ->
-                if (call.method != "open") {
-                    result.notImplemented()
-                    return@setMethodCallHandler
+                val uri = when (call.method) {
+                    "installedVersion" -> {
+                        @Suppress("DEPRECATION")
+                        val version = packageManager.getPackageInfo(packageName, 0).versionName
+                        result.success(version)
+                        return@setMethodCallHandler
+                    }
+                    "open" -> Uri.parse("https://github.com/doctorloveapp/gleamlist")
+                    "openRelease" -> {
+                        val link = (call.arguments as? String)?.let(Uri::parse)
+                        if (link == null || !isReleasePage(link)) {
+                            result.error("invalid_release_page", null, null)
+                            return@setMethodCallHandler
+                        }
+                        link
+                    }
+                    else -> {
+                        result.notImplemented()
+                        return@setMethodCallHandler
+                    }
                 }
                 try {
                     startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/doctorloveapp/gleamlist"))
+                        Intent(Intent.ACTION_VIEW, uri)
                             .addCategory(Intent.CATEGORY_BROWSABLE),
                     )
                     result.success(null)
@@ -39,6 +57,15 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    private fun isReleasePage(uri: Uri): Boolean {
+        val segments = uri.pathSegments
+        return uri.scheme == "https" && uri.encodedAuthority == "github.com" &&
+            uri.encodedQuery == null && uri.encodedFragment == null &&
+            segments.size == 5 && segments[0] == "doctorloveapp" &&
+            segments[1] == "gleamlist" && segments[2] == "releases" &&
+            segments[3] == "tag" && stableReleaseTag.matches(segments[4])
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

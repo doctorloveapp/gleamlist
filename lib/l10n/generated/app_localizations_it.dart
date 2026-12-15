@@ -87,6 +87,28 @@ class AppLocalizationsIt extends AppLocalizations {
   String get aboutRepositoryError => 'Impossibile aprire il repository GitHub.';
 
   @override
+  String get updateCheckAtStartup => 'Controlla aggiornamenti all’avvio';
+
+  @override
+  String get updateAvailable => 'Aggiornamento disponibile';
+
+  @override
+  String updateInstalledVersion(String version) {
+    return 'Versione installata $version';
+  }
+
+  @override
+  String updateNewVersion(String version) {
+    return 'Nuova versione $version';
+  }
+
+  @override
+  String get updateNotNow => 'Non ora';
+
+  @override
+  String get updateOpenRelease => 'Apri release';
+
+  @override
   String get developerName => 'Dan King';
 
   @override

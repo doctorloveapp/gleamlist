@@ -12,12 +12,30 @@ import 'package:gleamlist/settings/domain/shopping_preferences.dart';
 import 'generated/schema.dart';
 
 void main() {
-  test('the exported v3 schema matches the running database', () async {
+  test('the exported v4 schema matches the running database', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 3);
+    await verifier.migrateAndValidate(database, 4);
   });
+
+  test(
+    'v3 migration preserves preferences and defaults updates to off',
+    () async {
+      final verifier = SchemaVerifier(GeneratedHelper());
+      final fixture = await verifier.schemaAt(3);
+      fixture.rawDatabase.execute(
+        "INSERT INTO preferences (id, ocr_import_mode, auto_assign_stores) VALUES (1, 'replace', 1)",
+      );
+      final database = AppDatabase(fixture.newConnection());
+      addTearDown(database.close);
+      await verifier.migrateAndValidate(database, 4);
+      final prefs = await database.select(database.preferences).getSingle();
+      expect(prefs.checkUpdatesOnStartup, isFalse);
+      expect(prefs.ocrImportMode, OcrImportMode.replace);
+      expect(prefs.autoAssignStores, isTrue);
+    },
+  );
 
   test(
     'v1 migration keeps the existing shopping and advances the sequence',
@@ -33,7 +51,7 @@ void main() {
       );
       final database = AppDatabase(fixture.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 3);
+      await verifier.migrateAndValidate(database, 4);
       expect(
         (await database.select(database.shoppingItems).getSingle())
             .checkedOrder,
@@ -57,6 +75,7 @@ void main() {
       ).watch().first;
       expect(preferences.ocrImportMode, OcrImportMode.merge);
       expect(preferences.autoAssignStores, isFalse);
+      expect(preferences.checkUpdatesOnStartup, isFalse);
 
       final departments = await (database.select(
         database.departments,

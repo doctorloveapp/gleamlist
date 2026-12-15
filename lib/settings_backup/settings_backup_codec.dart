@@ -32,6 +32,7 @@ typedef SettingsBackup = ({
   List<DepartmentId> departmentOrder,
   List<BackupStore> stores,
   bool autoAssignStores,
+  bool checkUpdatesOnStartup,
   OcrImportMode ocrImportMode,
   List<BackupAssociation> storeAssociations,
   List<BackupDepartmentOverride> departmentOverrides,
@@ -57,6 +58,7 @@ Uint8List encodeSettingsBackup(SettingsBackup backup) {
         },
     ],
     'autoAssignStores': backup.autoAssignStores,
+    'checkUpdatesOnStartup': backup.checkUpdatesOnStartup,
     'ocrImportMode': backup.ocrImportMode.name,
     'storeAssociations': [
       for (final row in backup.storeAssociations)
@@ -87,9 +89,9 @@ Uint8List encodeSettingsBackup(SettingsBackup backup) {
         },
     ],
   };
-  _decodeV1(payload);
+  _decodeSettings(payload, version: 2);
   final bytes = utf8.encode(
-    jsonEncode({'format': _format, 'schemaVersion': 1, 'settings': payload}),
+    jsonEncode({'format': _format, 'schemaVersion': 2, 'settings': payload}),
   );
   _checkSize(bytes);
   return bytes;
@@ -104,17 +106,19 @@ SettingsBackup decodeSettingsBackup(Uint8List bytes) {
   });
   if (root['format'] != _format) _invalid('format');
   // Dispatch by the file version, independently of the Drift schema version.
-  return switch (root['schemaVersion']) {
-    1 when root['schemaVersion'] is int => _decodeV1(root['settings']),
-    _ => _invalid('schemaVersion'),
-  };
+  final version = root['schemaVersion'];
+  if (version is! int || (version != 1 && version != 2)) {
+    _invalid('schemaVersion');
+  }
+  return _decodeSettings(root['settings'], version: version);
 }
 
-SettingsBackup _decodeV1(Object? raw) {
-  final data = _object(raw, const {
+SettingsBackup _decodeSettings(Object? raw, {required int version}) {
+  final data = _object(raw, {
     'departmentOrder',
     'stores',
     'autoAssignStores',
+    if (version == 2) 'checkUpdatesOnStartup',
     'ocrImportMode',
     'storeAssociations',
     'departmentOverrides',
@@ -209,10 +213,13 @@ SettingsBackup _decodeV1(Object? raw) {
   }
   final automatic = data['autoAssignStores'];
   if (automatic is! bool) _invalid('autoAssignStores');
+  final checkUpdates = version == 1 ? false : data['checkUpdatesOnStartup'];
+  if (checkUpdates is! bool) _invalid('checkUpdatesOnStartup');
   return (
     departmentOrder: departments,
     stores: stores,
     autoAssignStores: automatic,
+    checkUpdatesOnStartup: checkUpdates,
     ocrImportMode: _enum(OcrImportMode.values, data['ocrImportMode']),
     storeAssociations: associations,
     departmentOverrides: overrides,

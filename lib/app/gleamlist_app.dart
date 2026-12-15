@@ -14,6 +14,7 @@ import '../settings/presentation/stores_page.dart';
 import '../settings/presentation/about_page.dart';
 import '../settings/presentation/learned_stores_page.dart';
 import '../settings_backup/settings_backup_actions.dart';
+import '../updates/startup_update_check.dart';
 import 'providers.dart';
 
 class GleamlistApp extends StatelessWidget {
@@ -21,24 +22,31 @@ class GleamlistApp extends StatelessWidget {
     super.key,
     this.enableOcrProbe = false,
     this.enableScreenshotImport = true,
+    this.enableStartupUpdates = false,
   });
 
   final bool enableOcrProbe;
   final bool enableScreenshotImport;
+  final bool enableStartupUpdates;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    theme: gleamlistLightTheme(),
-    themeMode: ThemeMode.light,
-    home: ShoppingPage(
+  Widget build(BuildContext context) {
+    final shopping = ShoppingPage(
       enableScreenshotImport: enableScreenshotImport,
       settings: _InitialSettings(enableOcrProbe: enableOcrProbe),
-    ),
-  );
+    );
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: gleamlistLightTheme(),
+      themeMode: ThemeMode.light,
+      home: enableStartupUpdates
+          ? StartupUpdateCheck(child: shopping)
+          : shopping,
+    );
+  }
 }
 
 class _InitialSettings extends ConsumerWidget {
@@ -192,6 +200,29 @@ class _InitialSettings extends ConsumerWidget {
                               ? strings.enabled
                               : strings.disabled,
                         ),
+                      ),
+                      const Divider(height: 1, indent: 62),
+                      SwitchListTile(
+                        secondary: const GleamBadge(
+                          Icons.system_update_alt_rounded,
+                        ),
+                        title: Text(strings.updateCheckAtStartup),
+                        value: preferences.checkUpdatesOnStartup,
+                        onChanged: (enabled) async {
+                          try {
+                            await DriftPreferencesRepository(
+                              ref.read(databaseProvider),
+                            ).setCheckUpdatesOnStartup(enabled);
+                          } on Exception {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(strings.settingsLoadFailed),
+                                ),
+                              );
+                            }
+                          }
+                        },
                       ),
                     ],
                     error: (_, _) => <Widget>[

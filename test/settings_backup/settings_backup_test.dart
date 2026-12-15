@@ -43,9 +43,11 @@ void main() {
   });
 
   test(
-    'round trip covers all seven settings and excludes shopping and undo',
+    'round trip covers all settings and excludes shopping and undo',
     () async {
       final incoming = _fixtureJson();
+      incoming['schemaVersion'] = 2;
+      _settings(incoming)['checkUpdatesOnStartup'] = true;
       final logo = image.encodePng(image.Image(width: 128, height: 64));
       _stores(incoming).first['logo'] = _logoJson(logo);
       await backups.restoreBackup(_bytes(incoming));
@@ -76,6 +78,10 @@ void main() {
       final ocr = await db.select(db.ocrImportStates).getSingle();
       await backups.restoreBackup(bytes);
       expect(await backups.exportBackup(), bytes);
+      expect(
+        (await db.select(db.preferences).getSingle()).checkUpdatesOnStartup,
+        isTrue,
+      );
       expect((await shopping.read()).purchased.single.id, milk.id);
       expect(
         (await db.select(db.shoppingStates).getSingle()).deletedItem,
@@ -162,6 +168,7 @@ void main() {
       final items = await _items(db);
       final invalid = <Uint8List>[utf8.encode('{"format":')];
       for (final mutate in <void Function(Map<String, Object?>)>[
+        (root) => root['schemaVersion'] = 3,
         (root) => root['schemaVersion'] = 2,
         (root) => _settings(root).remove('ocrAliases'),
         (root) => _settings(root)['shoppingItems'] = [],
@@ -268,22 +275,26 @@ void main() {
     },
   );
 
-  test(
-    'v1 fixture can supply a future field through a version-specific migration',
-    () {
-      final v1 = _fixtureJson();
-      final v2 = {
-        ...v1,
-        'schemaVersion': 2,
-        'settings': {..._settings(v1)},
-      };
-      expect(_futureSettings(v1), (automatic: true, futureFlag: false));
-      expect(() => _futureSettings(v2), throwsFormatException);
-      _settings(v2)['exampleFutureFlag'] = true;
-      expect(_futureSettings(v2), (automatic: true, futureFlag: true));
-      expect(() => decodeSettingsBackup(_bytes(v2)), throwsFormatException);
-    },
-  );
+  test('restoring the v1 backup turns update checks off', () async {
+    final v1 = _fixtureJson();
+    final v2 = {
+      ...v1,
+      'schemaVersion': 2,
+      'settings': {..._settings(v1)},
+    };
+    expect(() => decodeSettingsBackup(_bytes(v2)), throwsFormatException);
+    _settings(v2)['checkUpdatesOnStartup'] = true;
+    await backups.restoreBackup(_bytes(v2));
+    expect(
+      (await db.select(db.preferences).getSingle()).checkUpdatesOnStartup,
+      isTrue,
+    );
+    await backups.restoreBackup(_bytes(v1));
+    expect(
+      (await db.select(db.preferences).getSingle()).checkUpdatesOnStartup,
+      isFalse,
+    );
+  });
 
   test(
     'a restored vote keeps its key if the current product was renamed',
@@ -320,18 +331,6 @@ void main() {
       expect(votes[updated.observationToken], 'latte fresco');
     },
   );
-}
-
-// Exercise the migration contract without adding support for an unreleased format.
-({bool automatic, bool futureFlag}) _futureSettings(Map<String, Object?> root) {
-  if (root['schemaVersion'] == 1) {
-    final old = decodeSettingsBackup(_bytes(root));
-    return (automatic: old.autoAssignStores, futureFlag: false);
-  }
-  final settings = _settings(root);
-  final flag = settings['exampleFutureFlag'];
-  if (flag is! bool) throw const FormatException('Required in v2');
-  return (automatic: settings['autoAssignStores'] as bool, futureFlag: flag);
 }
 
 Map<String, Object?> _fixtureJson() =>

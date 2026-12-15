@@ -64,6 +64,7 @@ class DriftSettingsBackupRepository {
           (id: store.id, name: store.name, logo: store.logo),
       ],
       autoAssignStores: prefs.autoAssignStores,
+      checkUpdatesOnStartup: prefs.checkUpdatesOnStartup,
       ocrImportMode: prefs.ocrImportMode,
       storeAssociations: [
         for (final row in associations)
@@ -117,6 +118,7 @@ class DriftSettingsBackupRepository {
           PreferencesCompanion(
             ocrImportMode: Value(backup.ocrImportMode),
             autoAssignStores: Value(backup.autoAssignStores),
+            checkUpdatesOnStartup: Value(backup.checkUpdatesOnStartup),
           ),
         );
 

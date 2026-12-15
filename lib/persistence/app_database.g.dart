@@ -2049,8 +2049,28 @@ class $PreferencesTable extends Preferences
       'CHECK ("auto_assign_stores" IN (0, 1))',
     ),
   );
+  static const VerificationMeta _checkUpdatesOnStartupMeta =
+      const VerificationMeta('checkUpdatesOnStartup');
   @override
-  List<GeneratedColumn> get $columns => [id, ocrImportMode, autoAssignStores];
+  late final GeneratedColumn<bool> checkUpdatesOnStartup =
+      GeneratedColumn<bool>(
+        'check_updates_on_startup',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("check_updates_on_startup" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    ocrImportMode,
+    autoAssignStores,
+    checkUpdatesOnStartup,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2077,6 +2097,15 @@ class $PreferencesTable extends Preferences
     } else if (isInserting) {
       context.missing(_autoAssignStoresMeta);
     }
+    if (data.containsKey('check_updates_on_startup')) {
+      context.handle(
+        _checkUpdatesOnStartupMeta,
+        checkUpdatesOnStartup.isAcceptableOrUnknown(
+          data['check_updates_on_startup']!,
+          _checkUpdatesOnStartupMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2100,6 +2129,10 @@ class $PreferencesTable extends Preferences
         DriftSqlType.bool,
         data['${effectivePrefix}auto_assign_stores'],
       )!,
+      checkUpdatesOnStartup: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}check_updates_on_startup'],
+      )!,
     );
   }
 
@@ -2118,10 +2151,12 @@ class Preference extends DataClass implements Insertable<Preference> {
   final int id;
   final OcrImportMode ocrImportMode;
   final bool autoAssignStores;
+  final bool checkUpdatesOnStartup;
   const Preference({
     required this.id,
     required this.ocrImportMode,
     required this.autoAssignStores,
+    required this.checkUpdatesOnStartup,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2133,6 +2168,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       );
     }
     map['auto_assign_stores'] = Variable<bool>(autoAssignStores);
+    map['check_updates_on_startup'] = Variable<bool>(checkUpdatesOnStartup);
     return map;
   }
 
@@ -2141,6 +2177,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       id: Value(id),
       ocrImportMode: Value(ocrImportMode),
       autoAssignStores: Value(autoAssignStores),
+      checkUpdatesOnStartup: Value(checkUpdatesOnStartup),
     );
   }
 
@@ -2155,6 +2192,9 @@ class Preference extends DataClass implements Insertable<Preference> {
         serializer.fromJson<String>(json['ocrImportMode']),
       ),
       autoAssignStores: serializer.fromJson<bool>(json['autoAssignStores']),
+      checkUpdatesOnStartup: serializer.fromJson<bool>(
+        json['checkUpdatesOnStartup'],
+      ),
     );
   }
   @override
@@ -2166,6 +2206,7 @@ class Preference extends DataClass implements Insertable<Preference> {
         $PreferencesTable.$converterocrImportMode.toJson(ocrImportMode),
       ),
       'autoAssignStores': serializer.toJson<bool>(autoAssignStores),
+      'checkUpdatesOnStartup': serializer.toJson<bool>(checkUpdatesOnStartup),
     };
   }
 
@@ -2173,10 +2214,12 @@ class Preference extends DataClass implements Insertable<Preference> {
     int? id,
     OcrImportMode? ocrImportMode,
     bool? autoAssignStores,
+    bool? checkUpdatesOnStartup,
   }) => Preference(
     id: id ?? this.id,
     ocrImportMode: ocrImportMode ?? this.ocrImportMode,
     autoAssignStores: autoAssignStores ?? this.autoAssignStores,
+    checkUpdatesOnStartup: checkUpdatesOnStartup ?? this.checkUpdatesOnStartup,
   );
   Preference copyWithCompanion(PreferencesCompanion data) {
     return Preference(
@@ -2187,6 +2230,9 @@ class Preference extends DataClass implements Insertable<Preference> {
       autoAssignStores: data.autoAssignStores.present
           ? data.autoAssignStores.value
           : this.autoAssignStores,
+      checkUpdatesOnStartup: data.checkUpdatesOnStartup.present
+          ? data.checkUpdatesOnStartup.value
+          : this.checkUpdatesOnStartup,
     );
   }
 
@@ -2195,46 +2241,55 @@ class Preference extends DataClass implements Insertable<Preference> {
     return (StringBuffer('Preference(')
           ..write('id: $id, ')
           ..write('ocrImportMode: $ocrImportMode, ')
-          ..write('autoAssignStores: $autoAssignStores')
+          ..write('autoAssignStores: $autoAssignStores, ')
+          ..write('checkUpdatesOnStartup: $checkUpdatesOnStartup')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, ocrImportMode, autoAssignStores);
+  int get hashCode =>
+      Object.hash(id, ocrImportMode, autoAssignStores, checkUpdatesOnStartup);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Preference &&
           other.id == this.id &&
           other.ocrImportMode == this.ocrImportMode &&
-          other.autoAssignStores == this.autoAssignStores);
+          other.autoAssignStores == this.autoAssignStores &&
+          other.checkUpdatesOnStartup == this.checkUpdatesOnStartup);
 }
 
 class PreferencesCompanion extends UpdateCompanion<Preference> {
   final Value<int> id;
   final Value<OcrImportMode> ocrImportMode;
   final Value<bool> autoAssignStores;
+  final Value<bool> checkUpdatesOnStartup;
   const PreferencesCompanion({
     this.id = const Value.absent(),
     this.ocrImportMode = const Value.absent(),
     this.autoAssignStores = const Value.absent(),
+    this.checkUpdatesOnStartup = const Value.absent(),
   });
   PreferencesCompanion.insert({
     this.id = const Value.absent(),
     required OcrImportMode ocrImportMode,
     required bool autoAssignStores,
+    this.checkUpdatesOnStartup = const Value.absent(),
   }) : ocrImportMode = Value(ocrImportMode),
        autoAssignStores = Value(autoAssignStores);
   static Insertable<Preference> custom({
     Expression<int>? id,
     Expression<String>? ocrImportMode,
     Expression<bool>? autoAssignStores,
+    Expression<bool>? checkUpdatesOnStartup,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (ocrImportMode != null) 'ocr_import_mode': ocrImportMode,
       if (autoAssignStores != null) 'auto_assign_stores': autoAssignStores,
+      if (checkUpdatesOnStartup != null)
+        'check_updates_on_startup': checkUpdatesOnStartup,
     });
   }
 
@@ -2242,11 +2297,14 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Value<int>? id,
     Value<OcrImportMode>? ocrImportMode,
     Value<bool>? autoAssignStores,
+    Value<bool>? checkUpdatesOnStartup,
   }) {
     return PreferencesCompanion(
       id: id ?? this.id,
       ocrImportMode: ocrImportMode ?? this.ocrImportMode,
       autoAssignStores: autoAssignStores ?? this.autoAssignStores,
+      checkUpdatesOnStartup:
+          checkUpdatesOnStartup ?? this.checkUpdatesOnStartup,
     );
   }
 
@@ -2264,6 +2322,11 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     if (autoAssignStores.present) {
       map['auto_assign_stores'] = Variable<bool>(autoAssignStores.value);
     }
+    if (checkUpdatesOnStartup.present) {
+      map['check_updates_on_startup'] = Variable<bool>(
+        checkUpdatesOnStartup.value,
+      );
+    }
     return map;
   }
 
@@ -2272,7 +2335,8 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     return (StringBuffer('PreferencesCompanion(')
           ..write('id: $id, ')
           ..write('ocrImportMode: $ocrImportMode, ')
-          ..write('autoAssignStores: $autoAssignStores')
+          ..write('autoAssignStores: $autoAssignStores, ')
+          ..write('checkUpdatesOnStartup: $checkUpdatesOnStartup')
           ..write(')'))
         .toString();
   }

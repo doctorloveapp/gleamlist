@@ -13,6 +13,10 @@ class DriftPreferencesRepository implements PreferencesRepository {
       .update(database.preferences)
       .write(PreferencesCompanion(ocrImportMode: Value(mode)));
 
+  Future<void> setCheckUpdatesOnStartup(bool enabled) => database
+      .update(database.preferences)
+      .write(PreferencesCompanion(checkUpdatesOnStartup: Value(enabled)));
+
   @override
   Stream<ShoppingPreferences> watch() => database
       .select(database.preferences)
@@ -21,6 +25,7 @@ class DriftPreferencesRepository implements PreferencesRepository {
         (row) => ShoppingPreferences(
           ocrImportMode: row.ocrImportMode,
           autoAssignStores: row.autoAssignStores,
+          checkUpdatesOnStartup: row.checkUpdatesOnStartup,
         ),
       );
 }

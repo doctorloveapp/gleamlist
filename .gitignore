@@ -5,6 +5,7 @@ gleamlist-signing.properties
 *.keystore
 *.p12
 *.pfx
+*.dpapi.xml
 .env
 .env.*
 !.env.example

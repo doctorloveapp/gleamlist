@@ -7,6 +7,8 @@ class Preferences extends Table {
   IntColumn get id => integer()();
   TextColumn get ocrImportMode => textEnum<OcrImportMode>()();
   BoolColumn get autoAssignStores => boolean()();
+  BoolColumn get checkUpdatesOnStartup =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

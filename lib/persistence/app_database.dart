@@ -41,7 +41,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -72,7 +72,7 @@ class AppDatabase extends _$AppDatabase {
       });
     }),
     onUpgrade: (migrator, from, to) async {
-      if (from < 1 || from >= to || to != 3) {
+      if (from < 1 || from >= to || to != 4) {
         throw UnsupportedError('Schema $from → $to');
       }
       await transaction(() async {
@@ -84,10 +84,16 @@ class AppDatabase extends _$AppDatabase {
             'FROM shopping_items',
           );
         }
-        await migrator.createTable(ocrImportStates);
-        await into(
-          ocrImportStates,
-        ).insert(const OcrImportStatesCompanion(id: Value(1)));
+        if (from < 3) {
+          await migrator.createTable(ocrImportStates);
+          await into(
+            ocrImportStates,
+          ).insert(const OcrImportStatesCompanion(id: Value(1)));
+        }
+        await migrator.addColumn(
+          preferences,
+          preferences.checkUpdatesOnStartup,
+        );
       });
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

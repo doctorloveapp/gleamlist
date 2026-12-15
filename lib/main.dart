@@ -7,6 +7,7 @@ void main() => runApp(
   const ProviderScope(
     child: GleamlistApp(
       enableOcrProbe: bool.fromEnvironment('GLEAMLIST_OCR_PROBE'),
+      enableStartupUpdates: true,
     ),
   ),
 );

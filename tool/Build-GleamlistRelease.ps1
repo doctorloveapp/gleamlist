@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch] $CreateKeystore)
+param([switch] $SaveSigningCredential)
 
 $ErrorActionPreference = 'Stop'
 $workspace = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
@@ -7,6 +7,8 @@ $directory = Join-Path $env:LOCALAPPDATA 'Gleamlist\Signing'
 $config = Join-Path $directory 'gleamlist-signing.properties'
 $store = Join-Path $directory 'gleamlist-release.p12'
 $aliasName = 'gleamlist-release'
+$credentialFile = Join-Path $directory 'gleamlist-signing.dpapi.xml'
+$firstReleaseCertificate = 'be9e2e20abd559e891a37de4baa8514c8dccf329b0959eb6cadfb2a7d8c5976a'
 $versionLine = Get-Content -LiteralPath (Join-Path $workspace 'pubspec.yaml') |
     Where-Object { $_ -match '^version: \d+\.\d+\.\d+\+\d+$' } | Select-Object -First 1
 if (!$versionLine) { throw 'Versione Flutter non trovata.' }
@@ -38,18 +40,70 @@ function Get-BuildPath([string] $path) {
     throw 'Nessuna lettera di unità disponibile per la build.'
 }
 
-if ($env:GLEAMLIST_SIGNING_PROPERTIES -and !$CreateKeystore) {
+if ($env:GLEAMLIST_SIGNING_PROPERTIES) {
     $config = $env:GLEAMLIST_SIGNING_PROPERTIES
 }
-if (!(Test-Path -LiteralPath $config -PathType Leaf) -and !$CreateKeystore) {
-    throw 'Configurazione assente. Esegui lo script con -CreateKeystore.'
+if (!(Test-Path -LiteralPath $config -PathType Leaf) -or
+    !(Test-Path -LiteralPath $store -PathType Leaf)) {
+    throw 'Ripristina la configurazione e il keystore dedicati gia usati per Gleamlist 1.0.0.'
+}
+
+$expectedLine = Get-Content -LiteralPath $config -Encoding UTF8 |
+    Where-Object { $_ -match '^certificateSha256=[0-9A-Fa-f:]+$' } | Select-Object -First 1
+if (!$expectedLine -or $expectedLine.Substring(18).Replace(':', '').ToLowerInvariant() -ne $firstReleaseCertificate) {
+    throw 'La configurazione deve indicare il certificato dedicato della 1.0.0.'
+}
+
+if ($SaveSigningCredential) {
+    $keytool = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\keytool.exe' } else {
+        (Get-Command keytool.exe -ErrorAction Stop).Source
+    }
+    $secret = Read-Host 'Password del keystore Gleamlist esistente' -AsSecureString
+    $certFile = [IO.Path]::GetTempFileName()
+    $pendingCredential = Join-Path $directory ("signing-" + [Guid]::NewGuid().ToString('N') + '.dpapi.xml')
+    $pointer = [IntPtr]::Zero
+    try {
+        if (!$secret -or $secret.Length -eq 0) { throw 'Password vuota.' }
+        $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+        $env:GLEAMLIST_SIGNING_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+        $pointer = [IntPtr]::Zero
+        $preference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $keytool -exportcert -storetype PKCS12 -keystore $store -alias $aliasName -storepass:env GLEAMLIST_SIGNING_PASSWORD -file $certFile 2>$null | Out-Null
+            $keyStatus = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $preference
+            $env:GLEAMLIST_SIGNING_PASSWORD = $null
+        }
+        if ($keyStatus -ne 0 -or (Get-FileHash -LiteralPath $certFile -Algorithm SHA256).Hash.ToLowerInvariant() -ne $firstReleaseCertificate) {
+            throw 'Password non valida o certificato diverso da quello della 1.0.0.'
+        }
+        Export-Clixml -InputObject $secret -LiteralPath $pendingCredential
+        Move-Item -LiteralPath $pendingCredential -Destination $credentialFile -Force
+        Write-Output 'Credenziale DPAPI salvata. La build normale usera la chiave esistente senza prompt.'
+        return
+    } finally {
+        if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
+        if ($secret) { $secret.Dispose() }
+        $env:GLEAMLIST_SIGNING_PASSWORD = $null
+        Remove-Item -LiteralPath $certFile,$pendingCredential -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if (!(Test-Path -LiteralPath $credentialFile -PathType Leaf)) {
+    throw 'Credenziale DPAPI assente. Esegui una volta lo script locale con -SaveSigningCredential.'
+}
+try {
+    $secret = Import-Clixml -LiteralPath $credentialFile
+    if ($secret -isnot [Security.SecureString] -or $secret.Length -eq 0) { throw 'Invalid DPAPI credential' }
+} catch {
+    throw 'Credenziale DPAPI non utilizzabile. Rieffettua la configurazione con -SaveSigningCredential.'
 }
 
 $flutterCommand = (Get-Command flutter.bat -ErrorAction Stop).Source
 $flutterSdk = Split-Path (Split-Path $flutterCommand -Parent) -Parent
-$keytool = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\keytool.exe' } else {
-    (Get-Command keytool.exe -ErrorAction Stop).Source
-}
 $androidSdk = $env:ANDROID_SDK_ROOT
 if (!$androidSdk) { $androidSdk = $env:ANDROID_HOME }
 if (!$androidSdk) {
@@ -69,49 +123,20 @@ $python = (Get-Command python.exe -ErrorAction Stop).Source
 
 $originalConfig = $env:GLEAMLIST_SIGNING_PROPERTIES
 $originalGradle = $env:GRADLE_OPTS
-$cert = $null
-$secret = $null
 $pointer = [IntPtr]::Zero
 Push-Location
 try {
-    if ($CreateKeystore -and !(Test-Path -LiteralPath $store -PathType Leaf) -and
-        !(Test-Path -LiteralPath $config -PathType Leaf)) {
-        New-Item -ItemType Directory -Force -Path $directory | Out-Null
-        $keyArgs = @('-genkeypair', '-storetype', 'PKCS12', '-keystore', $store,
-            '-alias', $aliasName, '-keyalg', 'RSA', '-keysize', '3072',
-            '-validity', '10000', '-dname', 'CN=Gleamlist')
-        & $keytool @keyArgs
-        Assert-NativeSuccess 'Creazione del keystore Gleamlist'
-    }
-
-    $secret = Read-Host 'Password del keystore Gleamlist per la build' -AsSecureString
+    Set-Location -LiteralPath (Get-BuildPath $workspace)
+    $flutter = Join-Path (Get-BuildPath $flutterSdk) 'bin\flutter.bat'
     $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
     $env:GLEAMLIST_SIGNING_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
     $pointer = [IntPtr]::Zero
 
-    if (!(Test-Path -LiteralPath $config -PathType Leaf)) {
-        $cert = [IO.Path]::GetTempFileName()
-        $exportArgs = @('-exportcert', '-storetype', 'PKCS12', '-keystore', $store,
-            '-alias', $aliasName, '-storepass:env', 'GLEAMLIST_SIGNING_PASSWORD', '-file', $cert)
-        & $keytool @exportArgs
-        Assert-NativeSuccess 'Lettura del certificato pubblico'
-        $fingerprint = (Get-FileHash -LiteralPath $cert -Algorithm SHA256).Hash.ToLowerInvariant()
-        $portablePath = $store.Replace('\', '/')
-        [IO.File]::WriteAllLines($config, @(
-            "storeFile=$portablePath", "keyAlias=$aliasName", "certificateSha256=$fingerprint"
-        ), [Text.UTF8Encoding]::new($false))
-    }
-    $expectedLine = Get-Content -LiteralPath $config -Encoding UTF8 |
-        Where-Object { $_ -match '^certificateSha256=[0-9A-Fa-f:]+$' } | Select-Object -First 1
-    if (!$expectedLine) { throw 'Fingerprint dedicato mancante nella configurazione locale.' }
-    $expected = $expectedLine.Substring(18).Replace(':', '').ToLowerInvariant()
-    if ($expected -notmatch '^[0-9a-f]{64}$') { throw 'Fingerprint dedicato non valido.' }
+    $expected = $firstReleaseCertificate
     $env:GLEAMLIST_SIGNING_PROPERTIES = $config
     $env:GRADLE_OPTS = "$originalGradle -Dorg.gradle.daemon=false -Dorg.gradle.configuration-cache=false -Dorg.gradle.project.kotlin.incremental=false"
 
-    Set-Location -LiteralPath (Get-BuildPath $workspace)
-    $flutter = Join-Path (Get-BuildPath $flutterSdk) 'bin\flutter.bat'
     $buildArgs = @('build', 'apk', '--release', '--no-pub', '--split-per-abi',
         '--target-platform', 'android-arm64', '--obfuscate',
         '--split-debug-info', "build/release-symbols/$version")
@@ -142,8 +167,9 @@ try {
     }
     $permissions = (& $aapt dump permissions $apk) -join [Environment]::NewLine
     Assert-NativeSuccess 'Verifica dei permessi APK'
-    if ($permissions -match 'android\.permission\.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_MEDIA_VISUAL_USER_SELECTED)\b') {
-        throw 'Il manifest include un permesso di rete o di accesso esteso ai file.'
+    if ($permissions -notmatch "name='android\.permission\.INTERNET'" -or
+        $permissions -match 'android\.permission\.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_MEDIA_VISUAL_USER_SELECTED)\b') {
+        throw 'Permessi del manifest inattesi.'
     }
     & $python 'tool/verify_release_elf.py' $apk
     Assert-NativeSuccess 'Verifica ELF a 16 KB e modello OCR'
@@ -159,7 +185,6 @@ try {
     $env:GLEAMLIST_SIGNING_PASSWORD = $null
     $env:GLEAMLIST_SIGNING_PROPERTIES = $originalConfig
     $env:GRADLE_OPTS = $originalGradle
-    if ($cert) { Remove-Item -LiteralPath $cert -Force -ErrorAction SilentlyContinue }
     Pop-Location
     foreach ($drive in $createdDrives) { subst.exe $drive /D }
 }

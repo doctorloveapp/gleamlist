@@ -16,6 +16,7 @@ plugins {
 data class GleamlistReleaseIdentity(val store: File, val fingerprint: String)
 
 val gleamlistAlias = "gleamlist-release"
+val gleamlistFirstReleaseCertificate = "be9e2e20abd559e891a37de4baa8514c8dccf329b0959eb6cadfb2a7d8c5976a"
 val gleamlistPassword = providers.environmentVariable("GLEAMLIST_SIGNING_PASSWORD").orNull
 val gleamlistIdentity = runCatching {
     val workspace = rootProject.projectDir.parentFile.toPath().toRealPath()
@@ -38,7 +39,7 @@ val gleamlistIdentity = runCatching {
     }
     val fingerprint = requireNotNull(properties.getProperty("certificateSha256"))
         .replace(":", "").lowercase()
-    require(fingerprint.matches(Regex("[0-9a-f]{64}")))
+    require(fingerprint == gleamlistFirstReleaseCertificate)
     require(properties.getProperty("keyAlias") == gleamlistAlias)
     GleamlistReleaseIdentity(
         dedicatedFile(properties.getProperty("storeFile"), "gleamlist-release.p12").toFile(),
@@ -51,7 +52,7 @@ val verifyGleamlistReleaseSigning = tasks.register("verifyGleamlistReleaseSignin
         val identity = gleamlistIdentity
         val password = gleamlistPassword?.takeIf { it.isNotEmpty() }?.toCharArray()
         if (identity == null || password == null) {
-            throw GradleException("FIRMA_RELEASE: configura la firma dedicata con tool/Build-GleamlistRelease.ps1.")
+            throw GradleException("FIRMA_RELEASE: usa la chiave dedicata e configura -SaveSigningCredential.")
         }
         try {
             val keyStore = KeyStore.getInstance("PKCS12")
@@ -63,7 +64,7 @@ val verifyGleamlistReleaseSigning = tasks.register("verifyGleamlistReleaseSignin
                 .joinToString("") { "%02x".format(it) }
             check(fingerprint == identity.fingerprint)
         } catch (_: Exception) {
-            throw GradleException("FIRMA_RELEASE: password, chiave privata o certificato dedicato non valido.")
+            throw GradleException("FIRMA_RELEASE: credenziale, chiave privata o certificato non valido. Verifica -SaveSigningCredential.")
         } finally {
             password.fill('\u0000')
         }

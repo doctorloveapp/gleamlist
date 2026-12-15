@@ -244,6 +244,42 @@ abstract class AppLocalizations {
   /// **'Impossibile aprire il repository GitHub.'**
   String get aboutRepositoryError;
 
+  /// No description provided for @updateCheckAtStartup.
+  ///
+  /// In it, this message translates to:
+  /// **'Controlla aggiornamenti all’avvio'**
+  String get updateCheckAtStartup;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In it, this message translates to:
+  /// **'Aggiornamento disponibile'**
+  String get updateAvailable;
+
+  /// No description provided for @updateInstalledVersion.
+  ///
+  /// In it, this message translates to:
+  /// **'Versione installata {version}'**
+  String updateInstalledVersion(String version);
+
+  /// No description provided for @updateNewVersion.
+  ///
+  /// In it, this message translates to:
+  /// **'Nuova versione {version}'**
+  String updateNewVersion(String version);
+
+  /// No description provided for @updateNotNow.
+  ///
+  /// In it, this message translates to:
+  /// **'Non ora'**
+  String get updateNotNow;
+
+  /// No description provided for @updateOpenRelease.
+  ///
+  /// In it, this message translates to:
+  /// **'Apri release'**
+  String get updateOpenRelease;
+
   /// No description provided for @developerName.
   ///
   /// In it, this message translates to:
