@@ -141,6 +141,30 @@ class AppLocalizationsIt extends AppLocalizations {
   String get purchased => 'Prodotti acquistati';
 
   @override
+  String get purchaseHistory => 'Storico acquisti';
+
+  @override
+  String get purchaseHistoryEmpty => 'Lo storico acquisti è vuoto.';
+
+  @override
+  String get purchaseHistoryImport => 'Importa';
+
+  @override
+  String get purchaseHistoryDeleteTitle =>
+      'Eliminare gli acquisti selezionati?';
+
+  @override
+  String purchaseHistoryDeleteMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Le # voci selezionate verranno eliminate dallo storico.',
+      one: 'La voce selezionata verrà eliminata dallo storico.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get addProduct => 'Aggiungi prodotto';
 
   @override

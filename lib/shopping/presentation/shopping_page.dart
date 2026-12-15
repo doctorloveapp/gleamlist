@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +15,7 @@ import '../../pdf/share_shopping_pdf_button.dart';
 import '../../ocr/presentation/shopping_import_controls.dart';
 import '../domain/shopping_list_projection.dart';
 import 'product_editor.dart';
+import 'purchase_history_page.dart';
 import 'shopping_chrome.dart';
 import 'shopping_row.dart';
 import '../../settings/presentation/store_logo.dart';
@@ -33,6 +36,24 @@ class ShoppingPage extends ConsumerStatefulWidget {
 
 class _ShoppingPageState extends ConsumerState<ShoppingPage> {
   String? _announcement;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _refreshHistory);
+    _refreshHistory();
+  }
+
+  void _refreshHistory() => unawaited(
+    _mutate(ref.read(shoppingRepositoryProvider).refreshPurchaseHistory()),
+  );
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   Future<void> _mutate(Future<void> action, {String? announcement}) async {
     try {
@@ -114,6 +135,20 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
                         ),
                       ),
                       data: (list) => _buildList(context, ref, list),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: GleamCard(
+                      child: GleamTile(
+                        icon: Icons.receipt_long_outlined,
+                        title: strings.purchaseHistory,
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const PurchaseHistoryPage(),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   ShoppingDock(

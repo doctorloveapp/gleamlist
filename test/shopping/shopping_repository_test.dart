@@ -66,9 +66,11 @@ void main() {
       expect(complete.departmentId, existing.departmentId);
       expect((complete.quantityDecimal, complete.unitId), ('1', 'l'));
       await repository.setPurchased(existing.id, true);
-      expect(await add('latte'), ProductWrite.added);
+      expect(await add('latte'), ProductWrite.updated);
       expect(await add('latte'), ProductWrite.unchanged);
-      expect((await repository.read()).purchased.single.id, existing.id);
+      final reactivated = await repository.read();
+      expect(reactivated.purchased, isEmpty);
+      expect(reactivated.active.single, complete);
       expect(await add('Tritato 500g'), ProductWrite.added);
       expect(await add('Tritato 1kg'), ProductWrite.added);
       expect(await add('Tritato'), ProductWrite.unchanged);

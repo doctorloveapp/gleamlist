@@ -713,6 +713,39 @@ class $ShoppingItemsTable extends ShoppingItems
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _purchasedAtMeta = const VerificationMeta(
+    'purchasedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> purchasedAt = GeneratedColumn<DateTime>(
+    'purchased_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _legacyPurchaseTrackedFromMeta =
+      const VerificationMeta('legacyPurchaseTrackedFrom');
+  @override
+  late final GeneratedColumn<DateTime> legacyPurchaseTrackedFrom =
+      GeneratedColumn<DateTime>(
+        'legacy_purchase_tracked_from',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<ShoppingItemSource, String>
   source = GeneratedColumn<String>(
@@ -759,6 +792,9 @@ class $ShoppingItemsTable extends ShoppingItems
     storeId,
     insertionOrder,
     checkedOrder,
+    purchasedAt,
+    legacyPurchaseTrackedFrom,
+    archivedAt,
     source,
     ocrSourceKey,
     observationToken,
@@ -857,6 +893,30 @@ class $ShoppingItemsTable extends ShoppingItems
         ),
       );
     }
+    if (data.containsKey('purchased_at')) {
+      context.handle(
+        _purchasedAtMeta,
+        purchasedAt.isAcceptableOrUnknown(
+          data['purchased_at']!,
+          _purchasedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('legacy_purchase_tracked_from')) {
+      context.handle(
+        _legacyPurchaseTrackedFromMeta,
+        legacyPurchaseTrackedFrom.isAcceptableOrUnknown(
+          data['legacy_purchase_tracked_from']!,
+          _legacyPurchaseTrackedFromMeta,
+        ),
+      );
+    }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
+      );
+    }
     if (data.containsKey('ocr_source_key')) {
       context.handle(
         _ocrSourceKeyMeta,
@@ -930,6 +990,18 @@ class $ShoppingItemsTable extends ShoppingItems
         DriftSqlType.int,
         data['${effectivePrefix}checked_order'],
       ),
+      purchasedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}purchased_at'],
+      ),
+      legacyPurchaseTrackedFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}legacy_purchase_tracked_from'],
+      ),
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}archived_at'],
+      ),
       source: $ShoppingItemsTable.$convertersource.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -974,6 +1046,9 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
   final String? storeId;
   final int insertionOrder;
   final int? checkedOrder;
+  final DateTime? purchasedAt;
+  final DateTime? legacyPurchaseTrackedFrom;
+  final DateTime? archivedAt;
   final ShoppingItemSource source;
   final String? ocrSourceKey;
   final String? observationToken;
@@ -989,6 +1064,9 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
     this.storeId,
     required this.insertionOrder,
     this.checkedOrder,
+    this.purchasedAt,
+    this.legacyPurchaseTrackedFrom,
+    this.archivedAt,
     required this.source,
     this.ocrSourceKey,
     this.observationToken,
@@ -1020,6 +1098,17 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
     map['insertion_order'] = Variable<int>(insertionOrder);
     if (!nullToAbsent || checkedOrder != null) {
       map['checked_order'] = Variable<int>(checkedOrder);
+    }
+    if (!nullToAbsent || purchasedAt != null) {
+      map['purchased_at'] = Variable<DateTime>(purchasedAt);
+    }
+    if (!nullToAbsent || legacyPurchaseTrackedFrom != null) {
+      map['legacy_purchase_tracked_from'] = Variable<DateTime>(
+        legacyPurchaseTrackedFrom,
+      );
+    }
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<DateTime>(archivedAt);
     }
     {
       map['source'] = Variable<String>(
@@ -1058,6 +1147,16 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
       checkedOrder: checkedOrder == null && nullToAbsent
           ? const Value.absent()
           : Value(checkedOrder),
+      purchasedAt: purchasedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(purchasedAt),
+      legacyPurchaseTrackedFrom:
+          legacyPurchaseTrackedFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(legacyPurchaseTrackedFrom),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
       source: Value(source),
       ocrSourceKey: ocrSourceKey == null && nullToAbsent
           ? const Value.absent()
@@ -1087,6 +1186,11 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
       storeId: serializer.fromJson<String?>(json['storeId']),
       insertionOrder: serializer.fromJson<int>(json['insertionOrder']),
       checkedOrder: serializer.fromJson<int?>(json['checkedOrder']),
+      purchasedAt: serializer.fromJson<DateTime?>(json['purchasedAt']),
+      legacyPurchaseTrackedFrom: serializer.fromJson<DateTime?>(
+        json['legacyPurchaseTrackedFrom'],
+      ),
+      archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
       source: $ShoppingItemsTable.$convertersource.fromJson(
         serializer.fromJson<String>(json['source']),
       ),
@@ -1111,6 +1215,11 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
       'storeId': serializer.toJson<String?>(storeId),
       'insertionOrder': serializer.toJson<int>(insertionOrder),
       'checkedOrder': serializer.toJson<int?>(checkedOrder),
+      'purchasedAt': serializer.toJson<DateTime?>(purchasedAt),
+      'legacyPurchaseTrackedFrom': serializer.toJson<DateTime?>(
+        legacyPurchaseTrackedFrom,
+      ),
+      'archivedAt': serializer.toJson<DateTime?>(archivedAt),
       'source': serializer.toJson<String>(
         $ShoppingItemsTable.$convertersource.toJson(source),
       ),
@@ -1131,6 +1240,9 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
     Value<String?> storeId = const Value.absent(),
     int? insertionOrder,
     Value<int?> checkedOrder = const Value.absent(),
+    Value<DateTime?> purchasedAt = const Value.absent(),
+    Value<DateTime?> legacyPurchaseTrackedFrom = const Value.absent(),
+    Value<DateTime?> archivedAt = const Value.absent(),
     ShoppingItemSource? source,
     Value<String?> ocrSourceKey = const Value.absent(),
     Value<String?> observationToken = const Value.absent(),
@@ -1148,6 +1260,11 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
     storeId: storeId.present ? storeId.value : this.storeId,
     insertionOrder: insertionOrder ?? this.insertionOrder,
     checkedOrder: checkedOrder.present ? checkedOrder.value : this.checkedOrder,
+    purchasedAt: purchasedAt.present ? purchasedAt.value : this.purchasedAt,
+    legacyPurchaseTrackedFrom: legacyPurchaseTrackedFrom.present
+        ? legacyPurchaseTrackedFrom.value
+        : this.legacyPurchaseTrackedFrom,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
     source: source ?? this.source,
     ocrSourceKey: ocrSourceKey.present ? ocrSourceKey.value : this.ocrSourceKey,
     observationToken: observationToken.present
@@ -1179,6 +1296,15 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
       checkedOrder: data.checkedOrder.present
           ? data.checkedOrder.value
           : this.checkedOrder,
+      purchasedAt: data.purchasedAt.present
+          ? data.purchasedAt.value
+          : this.purchasedAt,
+      legacyPurchaseTrackedFrom: data.legacyPurchaseTrackedFrom.present
+          ? data.legacyPurchaseTrackedFrom.value
+          : this.legacyPurchaseTrackedFrom,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
       source: data.source.present ? data.source.value : this.source,
       ocrSourceKey: data.ocrSourceKey.present
           ? data.ocrSourceKey.value
@@ -1203,6 +1329,9 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
           ..write('storeId: $storeId, ')
           ..write('insertionOrder: $insertionOrder, ')
           ..write('checkedOrder: $checkedOrder, ')
+          ..write('purchasedAt: $purchasedAt, ')
+          ..write('legacyPurchaseTrackedFrom: $legacyPurchaseTrackedFrom, ')
+          ..write('archivedAt: $archivedAt, ')
           ..write('source: $source, ')
           ..write('ocrSourceKey: $ocrSourceKey, ')
           ..write('observationToken: $observationToken')
@@ -1223,6 +1352,9 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
     storeId,
     insertionOrder,
     checkedOrder,
+    purchasedAt,
+    legacyPurchaseTrackedFrom,
+    archivedAt,
     source,
     ocrSourceKey,
     observationToken,
@@ -1242,6 +1374,9 @@ class ShoppingItem extends DataClass implements Insertable<ShoppingItem> {
           other.storeId == this.storeId &&
           other.insertionOrder == this.insertionOrder &&
           other.checkedOrder == this.checkedOrder &&
+          other.purchasedAt == this.purchasedAt &&
+          other.legacyPurchaseTrackedFrom == this.legacyPurchaseTrackedFrom &&
+          other.archivedAt == this.archivedAt &&
           other.source == this.source &&
           other.ocrSourceKey == this.ocrSourceKey &&
           other.observationToken == this.observationToken);
@@ -1259,6 +1394,9 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
   final Value<String?> storeId;
   final Value<int> insertionOrder;
   final Value<int?> checkedOrder;
+  final Value<DateTime?> purchasedAt;
+  final Value<DateTime?> legacyPurchaseTrackedFrom;
+  final Value<DateTime?> archivedAt;
   final Value<ShoppingItemSource> source;
   final Value<String?> ocrSourceKey;
   final Value<String?> observationToken;
@@ -1275,6 +1413,9 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
     this.storeId = const Value.absent(),
     this.insertionOrder = const Value.absent(),
     this.checkedOrder = const Value.absent(),
+    this.purchasedAt = const Value.absent(),
+    this.legacyPurchaseTrackedFrom = const Value.absent(),
+    this.archivedAt = const Value.absent(),
     this.source = const Value.absent(),
     this.ocrSourceKey = const Value.absent(),
     this.observationToken = const Value.absent(),
@@ -1292,6 +1433,9 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
     this.storeId = const Value.absent(),
     required int insertionOrder,
     this.checkedOrder = const Value.absent(),
+    this.purchasedAt = const Value.absent(),
+    this.legacyPurchaseTrackedFrom = const Value.absent(),
+    this.archivedAt = const Value.absent(),
     this.source = const Value.absent(),
     this.ocrSourceKey = const Value.absent(),
     this.observationToken = const Value.absent(),
@@ -1314,6 +1458,9 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
     Expression<String>? storeId,
     Expression<int>? insertionOrder,
     Expression<int>? checkedOrder,
+    Expression<DateTime>? purchasedAt,
+    Expression<DateTime>? legacyPurchaseTrackedFrom,
+    Expression<DateTime>? archivedAt,
     Expression<String>? source,
     Expression<String>? ocrSourceKey,
     Expression<String>? observationToken,
@@ -1331,6 +1478,10 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
       if (storeId != null) 'store_id': storeId,
       if (insertionOrder != null) 'insertion_order': insertionOrder,
       if (checkedOrder != null) 'checked_order': checkedOrder,
+      if (purchasedAt != null) 'purchased_at': purchasedAt,
+      if (legacyPurchaseTrackedFrom != null)
+        'legacy_purchase_tracked_from': legacyPurchaseTrackedFrom,
+      if (archivedAt != null) 'archived_at': archivedAt,
       if (source != null) 'source': source,
       if (ocrSourceKey != null) 'ocr_source_key': ocrSourceKey,
       if (observationToken != null) 'observation_token': observationToken,
@@ -1350,6 +1501,9 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
     Value<String?>? storeId,
     Value<int>? insertionOrder,
     Value<int?>? checkedOrder,
+    Value<DateTime?>? purchasedAt,
+    Value<DateTime?>? legacyPurchaseTrackedFrom,
+    Value<DateTime?>? archivedAt,
     Value<ShoppingItemSource>? source,
     Value<String?>? ocrSourceKey,
     Value<String?>? observationToken,
@@ -1367,6 +1521,10 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
       storeId: storeId ?? this.storeId,
       insertionOrder: insertionOrder ?? this.insertionOrder,
       checkedOrder: checkedOrder ?? this.checkedOrder,
+      purchasedAt: purchasedAt ?? this.purchasedAt,
+      legacyPurchaseTrackedFrom:
+          legacyPurchaseTrackedFrom ?? this.legacyPurchaseTrackedFrom,
+      archivedAt: archivedAt ?? this.archivedAt,
       source: source ?? this.source,
       ocrSourceKey: ocrSourceKey ?? this.ocrSourceKey,
       observationToken: observationToken ?? this.observationToken,
@@ -1412,6 +1570,17 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
     if (checkedOrder.present) {
       map['checked_order'] = Variable<int>(checkedOrder.value);
     }
+    if (purchasedAt.present) {
+      map['purchased_at'] = Variable<DateTime>(purchasedAt.value);
+    }
+    if (legacyPurchaseTrackedFrom.present) {
+      map['legacy_purchase_tracked_from'] = Variable<DateTime>(
+        legacyPurchaseTrackedFrom.value,
+      );
+    }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
+    }
     if (source.present) {
       map['source'] = Variable<String>(
         $ShoppingItemsTable.$convertersource.toSql(source.value),
@@ -1443,6 +1612,9 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItem> {
           ..write('storeId: $storeId, ')
           ..write('insertionOrder: $insertionOrder, ')
           ..write('checkedOrder: $checkedOrder, ')
+          ..write('purchasedAt: $purchasedAt, ')
+          ..write('legacyPurchaseTrackedFrom: $legacyPurchaseTrackedFrom, ')
+          ..write('archivedAt: $archivedAt, ')
           ..write('source: $source, ')
           ..write('ocrSourceKey: $ocrSourceKey, ')
           ..write('observationToken: $observationToken, ')

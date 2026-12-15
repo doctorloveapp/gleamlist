@@ -8,6 +8,7 @@ import '../ocr/domain/ocr_geometry.dart';
 import '../settings/domain/shopping_preferences.dart';
 import 'app_database.dart';
 import 'drift_shopping_repository.dart';
+import 'product_duplicates.dart';
 
 typedef _IncomingItem = ({ProductInput input, String sourceKey});
 
@@ -95,9 +96,9 @@ class DriftOcrRepository {
       final partial = payload.issues.isNotEmpty;
       final priorDeletion =
           (await _db.select(_db.shoppingStates).getSingle()).deletedItem;
-      if (replace) await _db.delete(_db.shoppingItems).go();
+      final retained = replace ? <String>{} : null;
       var added = 0;
-      var changed = replace;
+      var changed = false;
       // Specific amounts claim their rows before any incomplete entries.
       final ordered = incoming.indexed.toList()
         ..sort((a, b) {
@@ -107,12 +108,28 @@ class DriftOcrRepository {
           return byCompleteness == 0 ? a.$1.compareTo(b.$1) : byCompleteness;
         });
       for (final (_, row) in ordered) {
-        final result = await _shopping.reconcileActiveProduct(
+        final result = await _shopping.reconcileProduct(
           row.input,
           ocrSourceKey: row.sourceKey,
+          retained: retained,
         );
         if (result == ProductWrite.added) added++;
         if (result != ProductWrite.unchanged) changed = true;
+      }
+      if (retained != null) {
+        final obsolete = current.where(
+          (row) => row.checkedOrder == null && !retained.contains(row.id),
+        );
+        if (obsolete.isNotEmpty) {
+          final deleted =
+              await (_db.delete(_db.shoppingItems)..where(
+                    (row) =>
+                        row.checkedOrder.isNull() &
+                        row.id.isIn(obsolete.map((item) => item.id)),
+                  ))
+                  .go();
+          changed = changed || deleted > 0;
+        }
       }
       if (partial || changed) {
         await _db
@@ -157,13 +174,30 @@ class DriftOcrRepository {
     final saved = (await _state()).snapshot;
     if (saved == null) return;
     final snapshot = jsonDecode(saved) as Map<String, Object?>;
+    final current = {
+      for (final item in await _db.select(_db.shoppingItems).get())
+        item.id: item,
+    };
     final rows = (snapshot['items'] as List<Object?>)
-        .cast<Map<String, Object?>>();
+        .cast<Map<String, Object?>>()
+        .map((json) {
+          final item = ShoppingItem.fromJson(json);
+          final live = current[item.id];
+          if (live == null || live.checkedOrder != item.checkedOrder) {
+            return item;
+          }
+          return item.copyWith(
+            legacyPurchaseTrackedFrom: Value(
+              live.legacyPurchaseTrackedFrom ?? item.legacyPurchaseTrackedFrom,
+            ),
+            archivedAt: Value(live.archivedAt ?? item.archivedAt),
+          );
+        })
+        .toList();
     await _db.delete(_db.shoppingItems).go();
-    await _db.batch(
-      (batch) =>
-          batch.insertAll(_db.shoppingItems, rows.map(ShoppingItem.fromJson)),
-    );
+    await _db.batch((batch) => batch.insertAll(_db.shoppingItems, rows));
+    await ProductDuplicates(_db).repairAll();
+    await _shopping.refreshPurchaseHistory();
     await _db
         .update(_db.shoppingStates)
         .write(

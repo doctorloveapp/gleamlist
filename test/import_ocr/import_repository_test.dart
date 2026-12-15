@@ -60,7 +60,7 @@ void main() {
         ['500', '1'],
       );
       await DriftPreferencesRepository(db).setImportMode(OcrImportMode.replace);
-      expect((await imports.commit(await imports.begin(), payload)).added, 4);
+      expect((await imports.commit(await imports.begin(), payload)).added, 0);
       expect(
         (await shopping.read()).active.any(
           (item) => item.normalizedName == 'sale',
@@ -119,7 +119,7 @@ void main() {
   );
 
   test(
-    'merge protects existing amount and store and never consumes purchased rows',
+    'merge protects existing amount and store and reactivates purchased rows',
     () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
@@ -143,16 +143,16 @@ void main() {
             'Mozzarelle',
           ], []),
         );
-        expect(result.added, repeat == 0 ? 2 : 0);
+        expect(result.added, repeat == 0 ? 1 : 0);
         final list = await shopping.read();
-        expect(list.purchased.single.id, sale.id);
+        expect(list.purchased, isEmpty);
         expect(
           list.active.where((row) => row.normalizedName == 'mozzarelle'),
           hasLength(1),
         );
         expect(
-          list.active.where((row) => row.normalizedName == 'sale'),
-          hasLength(1),
+          list.active.singleWhere((row) => row.normalizedName == 'sale').id,
+          sale.id,
         );
         final existing = list.active.singleWhere((row) => row.id == latte.id);
         expect(existing.quantityDecimal, '2');
@@ -200,7 +200,7 @@ void main() {
       );
       expect(result.added, 1);
       expect((await shopping.read()).active.single.name, 'Sale');
-      expect((await shopping.read()).purchased, isEmpty);
+      expect((await shopping.read()).purchased.single, snapshot);
       expect(
         (await imports.commit(
           batch,
@@ -250,7 +250,7 @@ void main() {
           (row) => row.storeId == null,
         );
         await shopping.assignStore(row.id, store.id);
-        await shopping.setPurchased(row.id, true);
+        await shopping.remove(row.id);
       }
       await shopping.stores.learning.setAutomatic(true);
       await imports.commit(

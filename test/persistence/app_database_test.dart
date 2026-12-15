@@ -12,11 +12,11 @@ import 'package:gleamlist/settings/domain/shopping_preferences.dart';
 import 'generated/schema.dart';
 
 void main() {
-  test('the exported v4 schema matches the running database', () async {
+  test('the exported v5 schema matches the running database', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, 5);
   });
 
   test(
@@ -29,7 +29,7 @@ void main() {
       );
       final database = AppDatabase(fixture.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
       final prefs = await database.select(database.preferences).getSingle();
       expect(prefs.checkUpdatesOnStartup, isTrue);
       expect(prefs.ocrImportMode, OcrImportMode.replace);
@@ -51,7 +51,7 @@ void main() {
       );
       final database = AppDatabase(fixture.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
       expect(
         (await database.select(database.shoppingItems).getSingle())
             .checkedOrder,
@@ -60,6 +60,61 @@ void main() {
       expect(
         (await database.select(database.shoppingStates).getSingle()).sequence,
         12,
+      );
+    },
+  );
+
+  test(
+    'v4 consolidates duplicates and preserves distinct quantities',
+    () async {
+      final verifier = SchemaVerifier(GeneratedHelper());
+      final fixture = await verifier.schemaAt(4);
+      fixture.rawDatabase.execute("""
+      INSERT INTO departments (id, position)
+        VALUES ('drinks', 0), ('other', 1), ('meat', 2);
+      INSERT INTO stores (id, name, normalized_name, position)
+        VALUES ('coop', 'Coop', 'coop', 0), ('lidl', 'Lidl', 'lidl', 1);
+      INSERT INTO shopping_items (id, name, normalized_name, locale,
+        department_id, store_id, insertion_order, checked_order,
+        quantity_decimal, unit_id)
+        VALUES ('active', 'LATTE', 'latte', 'it', 'drinks',
+                'coop', 1, NULL, NULL, NULL),
+               ('checked', 'Latte', 'latte', 'it', 'other',
+                'lidl', 2, 8, '1', 'l'),
+               ('old', 'PANE', 'pane', 'it', 'other',
+                NULL, 3, 10, '2', 'pieces'),
+               ('new', 'pane', 'pane', 'it', 'other',
+                'coop', 4, 12, NULL, NULL),
+               ('small', 'Tritato', 'tritato', 'it', 'meat',
+                NULL, 5, NULL, '500', 'g'),
+               ('large', 'TRITATO', 'tritato', 'it', 'meat',
+                'lidl', 6, 14, '1', 'kg');
+      INSERT INTO preferences (id, ocr_import_mode, auto_assign_stores,
+        check_updates_on_startup) VALUES (1, 'merge', 0, 0);
+    """);
+      final database = AppDatabase(fixture.newConnection());
+      addTearDown(database.close);
+      await verifier.migrateAndValidate(database, 5);
+      final rows = {
+        for (final item in await database.select(database.shoppingItems).get())
+          item.id: item,
+      };
+      expect(rows.keys, unorderedEquals(['active', 'new', 'small', 'large']));
+      final active = rows['active']!;
+      expect((active.quantityDecimal, active.unitId), ('1', 'l'));
+      expect(
+        (active.departmentId, active.storeId),
+        (DepartmentId.drinks, 'coop'),
+      );
+      expect(active.checkedOrder, isNull);
+      final recent = rows['new']!;
+      expect((recent.checkedOrder, recent.quantityDecimal), (12, '2'));
+      expect(recent.purchasedAt, isNull);
+      expect(recent.legacyPurchaseTrackedFrom, isNull);
+      expect(
+        (await database.select(database.preferences).getSingle())
+            .checkUpdatesOnStartup,
+        isFalse,
       );
     },
   );

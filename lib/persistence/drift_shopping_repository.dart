@@ -7,16 +7,21 @@ import '../classification/shopping_lexicon.dart';
 import '../shopping/domain/shopping_list_projection.dart';
 import 'app_database.dart';
 import 'drift_store_repository.dart';
+import 'product_duplicates.dart';
 import 'tables/shopping_tables.dart';
 
 enum ProductWrite { added, updated, unchanged }
 
 class DriftShoppingRepository {
-  DriftShoppingRepository(this._db, this._lexicon)
-    : stores = DriftStoreRepository(_db);
+  DriftShoppingRepository(this._db, this._lexicon, {DateTime Function()? now})
+    : _now = now ?? DateTime.now,
+      _duplicates = ProductDuplicates(_db),
+      stores = DriftStoreRepository(_db);
 
   final AppDatabase _db;
   final Future<ShoppingLexicon> _lexicon;
+  final DateTime Function() _now;
+  final ProductDuplicates _duplicates;
   static const locale = 'it';
   final DriftStoreRepository stores;
 
@@ -52,68 +57,70 @@ class DriftShoppingRepository {
 
   Future<ProductWrite> addProduct(ProductInput input) =>
       _db.transaction(() async {
-        final result = await reconcileActiveProduct(input);
+        final result = await reconcileProduct(input);
         if (result != ProductWrite.unchanged) await _db.clearImportUndo();
         return result;
       });
 
   // Both entry points call this inside their transaction.
-  Future<ProductWrite> reconcileActiveProduct(
+  Future<ProductWrite> reconcileProduct(
     ProductInput input, {
     String? ocrSourceKey,
+    Set<String>? retained,
   }) async {
     final key = productKey(input.name);
     if (key.isEmpty) return ProductWrite.unchanged;
-    final current =
-        await (_db.select(_db.shoppingItems)
-              ..where(
-                (row) =>
-                    row.normalizedName.equals(key) & row.checkedOrder.isNull(),
-              )
-              ..orderBy([(row) => OrderingTerm.asc(row.insertionOrder)]))
-            .get();
-    if (input.decimal == null && input.unit == null && current.isNotEmpty) {
-      return ProductWrite.unchanged;
-    }
-    final unit = input.unit?.name;
+    final amount = (
+      decimal: input.decimal,
+      unit: input.unit?.name,
+      legacy: null,
+    );
+    final current = await _duplicates.matches(locale, key);
     final compatible = current
-        .where(
-          (row) =>
-              (input.decimal == null ||
-                  row.quantityDecimal == input.decimal ||
-                  (row.quantityDecimal == null && row.quantityText == null)) &&
-              (unit == null || row.unitId == null || row.unitId == unit),
-        )
+        .where((row) => compatibleAmounts(amount, amountOf(row)))
         .toList();
-    if (compatible.any(
-      (row) =>
-          (input.decimal == null || row.quantityDecimal == input.decimal) &&
-          (unit == null || row.unitId == unit),
-    )) {
+    if (ambiguousAmounts(compatible)) {
+      retained?.addAll(compatible.map((row) => row.id));
       return ProductWrite.unchanged;
     }
-    if (compatible.isNotEmpty) {
-      final shapes = compatible
-          .map((row) => (row.quantityDecimal, row.unitId, row.quantityText))
-          .toSet();
-      if (shapes.length > 1) return ProductWrite.unchanged;
-      final row = compatible.first;
-      await (_db.update(
-        _db.shoppingItems,
-      )..where((item) => item.id.equals(row.id))).write(
-        ShoppingItemsCompanion(
-          quantityDecimal: Value(row.quantityDecimal ?? input.decimal),
-          unitId: Value(row.unitId ?? unit),
-        ),
-      );
-      return ProductWrite.updated;
+    if (compatible.isEmpty) {
+      await _insertNewItem(input, ocrSourceKey: ocrSourceKey);
+      return ProductWrite.added;
     }
-    await insertNewItem(input, ocrSourceKey: ocrSourceKey);
-    return ProductWrite.added;
+    final winner = compatible.first;
+    retained?.add(winner.id);
+    return _activate(winner, compatible.skip(1), amount);
+  }
+
+  Future<ProductWrite> _activate(
+    ShoppingItem winner,
+    Iterable<ShoppingItem> duplicates,
+    ProductAmount amount,
+  ) async {
+    if (winner.checkedOrder == null &&
+        duplicates.isEmpty &&
+        completeAmount(amountOf(winner), amount) == amountOf(winner)) {
+      return ProductWrite.unchanged;
+    }
+    final values = await _duplicates.consolidate(winner, duplicates, amount);
+    await (_db.update(
+      _db.shoppingItems,
+    )..where((row) => row.id.equals(winner.id))).write(
+      values.copyWith(
+        checkedOrder: const Value(null),
+        purchasedAt: const Value(null),
+        legacyPurchaseTrackedFrom: const Value(null),
+        archivedAt: const Value(null),
+      ),
+    );
+    return ProductWrite.updated;
   }
 
   // Called within the transaction of a manual add or a completed import.
-  Future<void> insertNewItem(ProductInput input, {String? ocrSourceKey}) async {
+  Future<void> _insertNewItem(
+    ProductInput input, {
+    String? ocrSourceKey,
+  }) async {
     final key = productKey(input.name);
     await _db
         .into(_db.shoppingItems)
@@ -152,7 +159,7 @@ class DriftShoppingRepository {
       final current = await (_db.select(
         _db.shoppingItems,
       )..where((row) => row.id.equals(item.id))).getSingleOrNull();
-      if (current == null) return;
+      if (current == null || current.archivedAt != null) return;
       final sourceKey = current.ocrSourceKey;
       if (rememberOcr &&
           sourceKey != null &&
@@ -212,19 +219,27 @@ class DriftShoppingRepository {
           assignment.storeId,
         );
       }
+      if (productChanged) {
+        await _duplicates.repair(
+          await _duplicates.matches(current.locale, key),
+        );
+      }
       if (productChanged || assignmentChanged) await _db.clearImportUndo();
     });
   }
 
-  Future<void> assignStore(String id, String? storeId) =>
-      _db.transaction(() async {
-        final item = await (_db.select(
-          _db.shoppingItems,
-        )..where((row) => row.id.equals(id))).getSingleOrNull();
-        if (item == null || item.storeId == storeId) return;
-        await _writeStore(item, storeId);
-        await _db.clearImportUndo();
-      });
+  Future<void> assignStore(String id, String? storeId) => _db.transaction(
+    () async {
+      final item = await (_db.select(
+        _db.shoppingItems,
+      )..where((row) => row.id.equals(id))).getSingleOrNull();
+      if (item == null || item.archivedAt != null || item.storeId == storeId) {
+        return;
+      }
+      await _writeStore(item, storeId);
+      await _db.clearImportUndo();
+    },
+  );
 
   Future<void> _writeStore(ShoppingItem item, String? storeId) async {
     final token = await stores.learning.record(item, storeId);
@@ -243,23 +258,86 @@ class DriftShoppingRepository {
         final item = await (_db.select(
           _db.shoppingItems,
         )..where((row) => row.id.equals(id))).getSingleOrNull();
-        if (item == null || (item.checkedOrder != null) == checked) return;
-        await (_db.update(
-          _db.shoppingItems,
-        )..where((row) => row.id.equals(id))).write(
-          ShoppingItemsCompanion(
-            checkedOrder: Value(
-              checked ? await _db.nextShoppingSequence() : null,
+        if (item == null ||
+            item.archivedAt != null ||
+            (item.checkedOrder != null) == checked) {
+          return;
+        }
+        if (checked) {
+          await (_db.update(
+            _db.shoppingItems,
+          )..where((row) => row.id.equals(id))).write(
+            ShoppingItemsCompanion(
+              checkedOrder: Value(await _db.nextShoppingSequence()),
+              purchasedAt: Value(_now().toUtc()),
             ),
-          ),
-        );
+          );
+        } else {
+          await _reactivateItem(item);
+        }
         await _db.clearImportUndo();
       });
 
-  Future<void> remove(String id) => _db.transaction(() async {
-    final items = await (_db.delete(
+  Future<void> refreshPurchaseHistory() => _db.transaction(() async {
+    final now = _now().toUtc();
+    final expiredBefore = now.subtract(const Duration(days: 7));
+    await (_db.update(_db.shoppingItems)..where(
+          (row) =>
+              row.checkedOrder.isNotNull() &
+              row.archivedAt.isNull() &
+              row.purchasedAt.isNull() &
+              row.legacyPurchaseTrackedFrom.isNull(),
+        ))
+        .write(ShoppingItemsCompanion(legacyPurchaseTrackedFrom: Value(now)));
+    await (_db.update(_db.shoppingItems)..where(
+          (row) =>
+              row.checkedOrder.isNotNull() &
+              row.archivedAt.isNull() &
+              (row.purchasedAt.isSmallerOrEqualValue(expiredBefore) |
+                  row.legacyPurchaseTrackedFrom.isSmallerOrEqualValue(
+                    expiredBefore,
+                  )),
+        ))
+        .write(ShoppingItemsCompanion(archivedAt: Value(now)));
+  });
+
+  Future<void> importHistory(Set<String> ids) => _db.transaction(() async {
+    if (ids.isEmpty) return;
+    final selected =
+        await (_db.select(_db.shoppingItems)
+              ..where((row) => row.id.isIn(ids) & row.archivedAt.isNotNull())
+              ..orderBy([(row) => OrderingTerm.desc(row.checkedOrder)]))
+            .get();
+    for (final item in selected) {
+      await _reactivateItem(item);
+    }
+    if (selected.isNotEmpty) await _db.clearImportUndo();
+  });
+
+  Future<void> _reactivateItem(ShoppingItem item) async {
+    final amount = amountOf(item);
+    final matches = (await _duplicates.matches(
+      item.locale,
+      item.normalizedName,
+    )).where((row) => compatibleAmounts(amount, amountOf(row))).toList();
+    if (!matches.any((row) => row.id == item.id)) return;
+    if (ambiguousAmounts(matches)) return;
+    await _activate(matches.first, matches.skip(1), amount);
+  }
+
+  Future<void> deleteHistory(Set<String> ids) => _db.transaction(() async {
+    if (ids.isEmpty) return;
+    final count = await (_db.delete(
       _db.shoppingItems,
-    )..where((row) => row.id.equals(id))).goAndReturn();
+    )..where((row) => row.id.isIn(ids) & row.archivedAt.isNotNull())).go();
+    if (count > 0) await _db.clearImportUndo();
+  });
+
+  Future<void> remove(String id) => _db.transaction(() async {
+    final items =
+        await (_db.delete(_db.shoppingItems)
+              ..where((row) => row.id.equals(id) & row.archivedAt.isNull()))
+            .goAndReturn();
     if (items.isEmpty) return;
     await _db.clearImportUndo();
     await _db
@@ -287,6 +365,10 @@ class DriftShoppingRepository {
     await _db
         .into(_db.shoppingItems)
         .insert(available ? item : item.copyWith(storeId: const Value(null)));
+    await _duplicates.repair(
+      await _duplicates.matches(item.locale, item.normalizedName),
+    );
+    await refreshPurchaseHistory();
     await _db
         .update(_db.shoppingStates)
         .write(const ShoppingStatesCompanion(deletedItem: Value(null)));

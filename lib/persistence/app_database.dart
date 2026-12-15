@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../settings/domain/shopping_preferences.dart';
 import 'tables/settings_tables.dart';
 import 'tables/shopping_tables.dart';
+import 'product_duplicates.dart';
 
 part 'app_database.g.dart';
 
@@ -41,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,7 +74,7 @@ class AppDatabase extends _$AppDatabase {
       });
     }),
     onUpgrade: (migrator, from, to) async {
-      if (from < 1 || from >= to || to != 4) {
+      if (from < 1 || from >= to || to != 5) {
         throw UnsupportedError('Schema $from → $to');
       }
       await transaction(() async {
@@ -91,13 +92,22 @@ class AppDatabase extends _$AppDatabase {
             ocrImportStates,
           ).insert(const OcrImportStatesCompanion(id: Value(1)));
         }
+        if (from < 4) {
+          await migrator.addColumn(
+            preferences,
+            preferences.checkUpdatesOnStartup,
+          );
+          await update(preferences).write(
+            const PreferencesCompanion(checkUpdatesOnStartup: Value(true)),
+          );
+        }
+        await migrator.addColumn(shoppingItems, shoppingItems.purchasedAt);
         await migrator.addColumn(
-          preferences,
-          preferences.checkUpdatesOnStartup,
+          shoppingItems,
+          shoppingItems.legacyPurchaseTrackedFrom,
         );
-        await update(
-          preferences,
-        ).write(const PreferencesCompanion(checkUpdatesOnStartup: Value(true)));
+        await migrator.addColumn(shoppingItems, shoppingItems.archivedAt);
+        await ProductDuplicates(this).repairAll();
       });
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),

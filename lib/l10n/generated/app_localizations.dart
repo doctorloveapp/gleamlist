@@ -328,6 +328,36 @@ abstract class AppLocalizations {
   /// **'Prodotti acquistati'**
   String get purchased;
 
+  /// No description provided for @purchaseHistory.
+  ///
+  /// In it, this message translates to:
+  /// **'Storico acquisti'**
+  String get purchaseHistory;
+
+  /// No description provided for @purchaseHistoryEmpty.
+  ///
+  /// In it, this message translates to:
+  /// **'Lo storico acquisti è vuoto.'**
+  String get purchaseHistoryEmpty;
+
+  /// No description provided for @purchaseHistoryImport.
+  ///
+  /// In it, this message translates to:
+  /// **'Importa'**
+  String get purchaseHistoryImport;
+
+  /// No description provided for @purchaseHistoryDeleteTitle.
+  ///
+  /// In it, this message translates to:
+  /// **'Eliminare gli acquisti selezionati?'**
+  String get purchaseHistoryDeleteTitle;
+
+  /// No description provided for @purchaseHistoryDeleteMessage.
+  ///
+  /// In it, this message translates to:
+  /// **'{count, plural, one{La voce selezionata verrà eliminata dallo storico.} other{Le # voci selezionate verranno eliminate dallo storico.}}'**
+  String purchaseHistoryDeleteMessage(int count);
+
   /// No description provided for @addProduct.
   ///
   /// In it, this message translates to:

@@ -8,7 +8,12 @@ class ShoppingListProjection {
     this.canUndo, {
     this.stores = const [],
   }) : active = items.where((item) => item.checkedOrder == null).toList(),
-       purchased = items.where((item) => item.checkedOrder != null).toList() {
+       purchased = items
+           .where(
+             (item) => item.checkedOrder != null && item.archivedAt == null,
+           )
+           .toList(),
+       history = items.where((item) => item.archivedAt != null).toList() {
     final ranks = {
       for (final department in departments) department.id: department.position,
     };
@@ -32,6 +37,7 @@ class ShoppingListProjection {
           : a.insertionOrder.compareTo(b.insertionOrder);
     });
     purchased.sort((a, b) => b.checkedOrder!.compareTo(a.checkedOrder!));
+    history.sort((a, b) => b.checkedOrder!.compareTo(a.checkedOrder!));
   }
 
   final List<Department> departments;
@@ -39,6 +45,7 @@ class ShoppingListProjection {
   final List<Store> stores;
   final List<ShoppingItem> active;
   final List<ShoppingItem> purchased;
+  final List<ShoppingItem> history;
 
   bool startsBlock(List<ShoppingItem> items, int index) =>
       index == 0 ||

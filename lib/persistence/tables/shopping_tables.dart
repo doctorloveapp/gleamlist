@@ -65,6 +65,9 @@ class ShoppingItems extends Table {
       text().nullable().references(Stores, #id, onDelete: KeyAction.setNull)();
   IntColumn get insertionOrder => integer().unique()();
   IntColumn get checkedOrder => integer().nullable().unique()();
+  DateTimeColumn get purchasedAt => dateTime().nullable()();
+  DateTimeColumn get legacyPurchaseTrackedFrom => dateTime().nullable()();
+  DateTimeColumn get archivedAt => dateTime().nullable()();
   TextColumn get source =>
       textEnum<ShoppingItemSource>().withDefault(const Constant('manual'))();
   TextColumn get ocrSourceKey => text().nullable()();
