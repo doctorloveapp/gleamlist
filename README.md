@@ -22,7 +22,8 @@
 ## App preview
 
 <p align="center">
-  <img src="docs/screenshots/home.jpg" width="360" alt="Gleamlist home screen showing the shopping list grouped by supermarket and department">
+  <img src="docs/screenshots/home.jpg" width="320" alt="Gleamlist home screen showing the shopping list grouped by supermarket and department">
+  <img src="docs/screenshots/settings.jpg" width="320" alt="Gleamlist settings screen">
 </p>
 
 ## What Gleamlist does
