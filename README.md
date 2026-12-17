@@ -19,6 +19,12 @@
 
 [GitHub](https://github.com/doctorloveapp/gleamlist) · [Quick start](#quick-start) · [Architecture](#architecture) · [Verification](#verification) · [Signed release](#signed-arm64-release)
 
+## App preview
+
+<p align="center">
+  <img src="docs/screenshots/home.jpg" width="360" alt="Gleamlist home screen showing the shopping list grouped by supermarket and department">
+</p>
+
 ## What Gleamlist does
 
 - Organize a shopping list by department and supermarket. Items stay in **Prodotti acquistati** after checking them off, with their quantity and assignment preserved.
