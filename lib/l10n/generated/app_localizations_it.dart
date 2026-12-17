@@ -150,6 +150,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get purchaseHistoryImport => 'Importa';
 
   @override
+  String get purchaseHistorySelectAll => 'Seleziona tutti';
+
+  @override
   String get purchaseHistoryDeleteTitle =>
       'Eliminare gli acquisti selezionati?';
 

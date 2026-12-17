@@ -346,6 +346,12 @@ abstract class AppLocalizations {
   /// **'Importa'**
   String get purchaseHistoryImport;
 
+  /// No description provided for @purchaseHistorySelectAll.
+  ///
+  /// In it, this message translates to:
+  /// **'Seleziona tutti'**
+  String get purchaseHistorySelectAll;
+
   /// No description provided for @purchaseHistoryDeleteTitle.
   ///
   /// In it, this message translates to:

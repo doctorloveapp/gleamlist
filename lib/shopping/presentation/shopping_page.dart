@@ -37,6 +37,7 @@ class ShoppingPage extends ConsumerStatefulWidget {
 class _ShoppingPageState extends ConsumerState<ShoppingPage> {
   String? _announcement;
   late final AppLifecycleListener _lifecycle;
+  Timer? _undoTimer;
 
   @override
   void initState() {
@@ -51,8 +52,18 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
 
   @override
   void dispose() {
+    _undoTimer?.cancel();
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  void _offerUndo() {
+    _undoTimer?.cancel();
+    setState(() {
+      _undoTimer = Timer(const Duration(seconds: 5), () {
+        setState(() => _undoTimer = null);
+      });
+    });
   }
 
   Future<void> _mutate(Future<void> action, {String? announcement}) async {
@@ -79,7 +90,12 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     final repository = ref.read(shoppingRepositoryProvider);
     final result = await showGleamSheet<ProductWrite>(
       context,
-      (_) => ProductEditor(repository: repository, item: item, stores: stores),
+      (_) => ProductEditor(
+        repository: repository,
+        onRemoved: _offerUndo,
+        item: item,
+        stores: stores,
+      ),
     );
     if (!context.mounted || result == null || result == ProductWrite.added) {
       return;
@@ -137,20 +153,21 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
                       data: (list) => _buildList(context, ref, list),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: GleamCard(
-                      child: GleamTile(
-                        icon: Icons.receipt_long_outlined,
-                        title: strings.purchaseHistory,
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const PurchaseHistoryPage(),
+                  if (state.valueOrNull?.history.isNotEmpty == true)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: GleamCard(
+                        child: GleamTile(
+                          icon: Icons.receipt_long_outlined,
+                          title: strings.purchaseHistory,
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const PurchaseHistoryPage(),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                   ShoppingDock(
                     actions: [
                       DockAction(
@@ -165,7 +182,8 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
                         ImportScreenshotsButton(enabled: state.hasValue),
                       ShareShoppingPdfButton(enabled: state.hasValue),
                     ],
-                    undo: state.valueOrNull?.canUndo == true
+                    undo:
+                        _undoTimer != null && state.valueOrNull?.canUndo == true
                         ? TextButton(
                             onPressed: () => _mutate(
                               ref

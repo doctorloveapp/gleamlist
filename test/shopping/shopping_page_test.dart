@@ -12,7 +12,7 @@ import 'package:gleamlist/persistence/drift_shopping_repository.dart';
 
 void main() {
   testWidgets(
-    'manual add closes on keyboard and button, and a duplicate returns to the list',
+    'manual editing returns to the list and deletion offers a five-second undo',
     (tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
@@ -28,6 +28,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Storico acquisti'), findsNothing);
+      expect(find.text('Annulla eliminazione'), findsNothing);
 
       for (final (index, input) in [
         'mozzarella 500g',
@@ -127,6 +129,15 @@ void main() {
       await tester.tap(find.text('Annulla eliminazione'));
       await tester.pumpAndSettle();
       expect(find.text('mozzarelle'), findsOneWidget);
+      await tester.tap(find.text('mozzarelle'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elimina'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('Annulla eliminazione'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Annulla eliminazione'), findsNothing);
+      expect(find.text('mozzarelle'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 1));
     },

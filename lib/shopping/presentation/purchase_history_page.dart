@@ -92,8 +92,30 @@ class _PurchaseHistoryPageState extends ConsumerState<PurchaseHistoryPage> {
                   if (_selected.contains(item.id)) item.id,
               };
               final canAct = selection.isNotEmpty && !_busy;
+              final allSelected = selection.length == list.history.length;
               return Column(
                 children: [
+                  GleamCard(
+                    child: CheckboxListTile(
+                      tristate: true,
+                      value: selection.isEmpty
+                          ? false
+                          : (allSelected ? true : null),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(strings.purchaseHistorySelectAll),
+                      onChanged: _busy
+                          ? null
+                          : (_) => setState(() {
+                              if (allSelected) {
+                                _selected.removeAll(selection);
+                              } else {
+                                _selected.addAll(
+                                  list.history.map((item) => item.id),
+                                );
+                              }
+                            }),
+                    ),
+                  ),
                   Expanded(
                     child: ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 2),

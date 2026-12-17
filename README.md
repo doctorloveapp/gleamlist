@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="#signed-arm64-release"><img src="https://img.shields.io/badge/stable-1.3.0%2B12-12598C?style=flat-square" alt="Stable version 1.3.0+12"></a>
+  <a href="#signed-arm64-release"><img src="https://img.shields.io/badge/stable-1.3.1%2B13-12598C?style=flat-square" alt="Stable version 1.3.1+13"></a>
   <a href="#toolchain"><img src="https://img.shields.io/badge/Flutter-3.38.5-027DFD?style=flat-square&amp;logo=flutter" alt="Flutter 3.38.5"></a>
   <a href="#toolchain"><img src="https://img.shields.io/badge/Dart-3.10.4-0175C2?style=flat-square&amp;logo=dart" alt="Dart 3.10.4"></a>
   <a href="#toolchain"><img src="https://img.shields.io/badge/Android-API%2024%2B-247D4B?style=flat-square&amp;logo=android" alt="Android API 24 and above"></a>

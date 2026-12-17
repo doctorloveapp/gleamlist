@@ -15,11 +15,13 @@ class ProductEditor extends StatefulWidget {
   const ProductEditor({
     super.key,
     required this.repository,
+    required this.onRemoved,
     this.item,
     this.stores = const [],
   });
 
   final DriftShoppingRepository repository;
+  final VoidCallback onRemoved;
   final ShoppingItem? item;
   final List<Store> stores;
 
@@ -156,8 +158,11 @@ class _ProductEditorState extends State<ProductEditor> {
               onPressed: _busy
                   ? null
                   : () => _run(() async {
-                      await widget.repository.remove(item.id);
-                      if (context.mounted) Navigator.of(context).pop();
+                      final removed = await widget.repository.remove(item.id);
+                      if (context.mounted) {
+                        if (removed) widget.onRemoved();
+                        Navigator.of(context).pop();
+                      }
                     }),
               child: Text(strings.remove),
             ),

@@ -49,6 +49,7 @@
   "purchaseHistory": "Storico acquisti",
   "purchaseHistoryEmpty": "Lo storico acquisti è vuoto.",
   "purchaseHistoryImport": "Importa",
+  "purchaseHistorySelectAll": "Seleziona tutti",
   "purchaseHistoryDeleteTitle": "Eliminare gli acquisti selezionati?",
   "purchaseHistoryDeleteMessage": "{count, plural, one{La voce selezionata verrà eliminata dallo storico.} other{Le # voci selezionate verranno eliminate dallo storico.}}",
   "@purchaseHistoryDeleteMessage": {"placeholders": {"count": {"type": "int"}}},

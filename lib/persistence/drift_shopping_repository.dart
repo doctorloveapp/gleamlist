@@ -333,12 +333,12 @@ class DriftShoppingRepository {
     if (count > 0) await _db.clearImportUndo();
   });
 
-  Future<void> remove(String id) => _db.transaction(() async {
+  Future<bool> remove(String id) => _db.transaction(() async {
     final items =
         await (_db.delete(_db.shoppingItems)
               ..where((row) => row.id.equals(id) & row.archivedAt.isNull()))
             .goAndReturn();
-    if (items.isEmpty) return;
+    if (items.isEmpty) return false;
     await _db.clearImportUndo();
     await _db
         .update(_db.shoppingStates)
@@ -347,6 +347,7 @@ class DriftShoppingRepository {
             deletedItem: Value(jsonEncode(items.single.toJson())),
           ),
         );
+    return true;
   });
 
   Future<void> undoRemoval() => _db.transaction(() async {

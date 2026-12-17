@@ -227,9 +227,14 @@ void main() {
       tester.getTopLeft(find.text('Latte')).dy,
       lessThan(tester.getTopLeft(find.text('Pane')).dy),
     );
-    await tester.tap(find.text('Latte'));
-    await tester.tap(find.text('Riso'));
+    final selectAll = find.widgetWithText(CheckboxListTile, 'Seleziona tutti');
+    await tester.tap(selectAll);
     await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(selectAll).value, isTrue);
+    await tester.tap(find.text('Pane'));
+    await tester.tap(find.text('Sale'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(selectAll).value, isNull);
     await tester.tap(find.text('Elimina'));
     await tester.pumpAndSettle();
     expect(find.text('Eliminare gli acquisti selezionati?'), findsOneWidget);
@@ -242,8 +247,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Latte'), findsNothing);
     expect(find.text('Riso'), findsNothing);
-    await tester.tap(find.text('Pane'));
-    await tester.tap(find.text('Sale'));
+    await tester.tap(selectAll);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(selectAll).value, isTrue);
+    await tester.tap(selectAll);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(selectAll).value, isFalse);
+    await tester.tap(selectAll);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Importa'));
     await tester.pumpAndSettle();
@@ -252,6 +262,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pane'), findsOneWidget);
     expect(find.text('Sale'), findsOneWidget);
+    expect(find.text('Storico acquisti'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 1));
   });
