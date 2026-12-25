@@ -27,17 +27,16 @@ class ShoppingListProjection {
         ranks[b.departmentId]!,
       );
       if (byDepartment != 0) return byDepartment;
-      final byName = alphabeticalKey(
-        a.normalizedName,
-      ).compareTo(alphabeticalKey(b.normalizedName));
-      if (byName != 0) return byName;
-      final byAccent = a.normalizedName.compareTo(b.normalizedName);
-      return byAccent != 0
-          ? byAccent
+      final byName = _compareNames(a, b);
+      return byName != 0
+          ? byName
           : a.insertionOrder.compareTo(b.insertionOrder);
     });
     purchased.sort((a, b) => b.checkedOrder!.compareTo(a.checkedOrder!));
-    history.sort((a, b) => b.checkedOrder!.compareTo(a.checkedOrder!));
+    history.sort((a, b) {
+      final byName = _compareNames(a, b);
+      return byName != 0 ? byName : b.checkedOrder!.compareTo(a.checkedOrder!);
+    });
   }
 
   final List<Department> departments;
@@ -56,4 +55,11 @@ class ShoppingListProjection {
       index + 1 == items.length ||
       items[index + 1].departmentId != items[index].departmentId ||
       items[index + 1].storeId != items[index].storeId;
+}
+
+int _compareNames(ShoppingItem a, ShoppingItem b) {
+  final byName = alphabeticalKey(
+    a.normalizedName,
+  ).compareTo(alphabeticalKey(b.normalizedName));
+  return byName != 0 ? byName : a.normalizedName.compareTo(b.normalizedName);
 }

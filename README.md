@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="#signed-arm64-release"><img src="https://img.shields.io/badge/stable-1.3.1%2B13-12598C?style=flat-square" alt="Stable version 1.3.1+13"></a>
+  <a href="#signed-arm64-release"><img src="https://img.shields.io/badge/stable-1.4.0%2B14-12598C?style=flat-square" alt="Stable version 1.4.0+14"></a>
   <a href="#toolchain"><img src="https://img.shields.io/badge/Flutter-3.38.5-027DFD?style=flat-square&amp;logo=flutter" alt="Flutter 3.38.5"></a>
   <a href="#toolchain"><img src="https://img.shields.io/badge/Dart-3.10.4-0175C2?style=flat-square&amp;logo=dart" alt="Dart 3.10.4"></a>
   <a href="#toolchain"><img src="https://img.shields.io/badge/Android-API%2024%2B-247D4B?style=flat-square&amp;logo=android" alt="Android API 24 and above"></a>
@@ -30,9 +30,9 @@
 
 ## What Gleamlist does
 
-- Organize a shopping list by department and supermarket. Items stay in **Prodotti acquistati** after checking them off, with their quantity and assignment preserved.
+- Organize a shopping list by department and supermarket. Checked items move to the alphabetical purchase history after 24 hours, with their quantity and assignment preserved.
 - Assign unassigned items directly from the list. Edit or remove an existing assignment in the product sheet. Supermarket and department reordering updates the open list.
-- Import Amazon shopping-list screenshots using the bundled Italian Tesseract model. Choose merge or replace, and undo partial imports.
+- Import Amazon shopping-list screenshots using the bundled Italian Tesseract model. Plain text lists, such as a cropped WhatsApp message, use the same local OCR engine as a fallback. Choose merge or replace, and undo partial imports.
 - Share paginated A5 PDFs with interactive AcroForm checkboxes. Checked items carry their state into the document.
 - Export and restore local settings in a versioned JSON file. The interface and OCR workflow are currently in Italian.
 

@@ -8,6 +8,7 @@ import '../../classification/shopping_lexicon.dart';
 import '../domain/amazon_rows.dart';
 import '../domain/checkbox_detection.dart';
 import '../domain/ocr_geometry.dart';
+import '../domain/plain_list_rows.dart';
 import '../domain/screenshot_overlap.dart';
 import '../platform/android_local_ocr.dart';
 
@@ -17,7 +18,7 @@ class AmazonImportService {
   AmazonImportService(
     this._lexicon, {
     Future<ScreenshotRead> Function(Uint8List)? scan,
-  }) : _scan = scan ?? scanAmazonScreenshot;
+  }) : _scan = scan ?? scanShoppingScreenshot;
 
   final Future<ShoppingLexicon> _lexicon;
   final Future<ScreenshotRead> Function(Uint8List) _scan;
@@ -51,6 +52,15 @@ class AmazonImportService {
     }
     return ImportPayload(mergeScreenshotRows(screenshots, lexicon), issues);
   }
+}
+
+Future<ScreenshotRead> scanShoppingScreenshot(Uint8List bytes) async {
+  final amazon = await scanAmazonScreenshot(bytes);
+  // An Amazon list with unreadable rows still uses its own warnings and retry.
+  if (!amazon.issues.contains(ImportIssueKind.noRows)) return amazon;
+  final recognized = await const AndroidLocalOcr().recognizeItalian(bytes);
+  final rows = readPlainListRows(recognized.lines);
+  return rows.isEmpty ? amazon : (rows: rows, issues: <ImportIssueKind>{});
 }
 
 Future<ScreenshotRead> scanAmazonScreenshot(Uint8List bytes) async {

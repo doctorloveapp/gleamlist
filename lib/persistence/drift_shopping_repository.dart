@@ -280,7 +280,7 @@ class DriftShoppingRepository {
 
   Future<void> refreshPurchaseHistory() => _db.transaction(() async {
     final now = _now().toUtc();
-    final expiredBefore = now.subtract(const Duration(days: 7));
+    final expiredBefore = now.subtract(const Duration(hours: 24));
     await (_db.update(_db.shoppingItems)..where(
           (row) =>
               row.checkedOrder.isNotNull() &

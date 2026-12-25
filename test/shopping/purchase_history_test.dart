@@ -43,41 +43,37 @@ void main() {
     return item.id;
   }
 
-  test(
-    'archives at seven days and restarts the clock on a new check',
-    () async {
-      final id = await purchase('Latte 1 L');
-      final firstPurchase = now;
-      expect(
-        (await shopping.read()).purchased.single.purchasedAt!.toUtc(),
-        now,
-      );
-      now = firstPurchase.add(const Duration(days: 6, hours: 23, minutes: 59));
-      await shopping.refreshPurchaseHistory();
-      expect((await shopping.read()).history, isEmpty);
-      await shopping.setPurchased(id, false);
-      expect((await shopping.read()).active.single.purchasedAt, isNull);
-      await shopping.setPurchased(id, true);
-      final secondPurchase = now;
-      now = firstPurchase.add(const Duration(days: 7));
-      await shopping.refreshPurchaseHistory();
-      expect((await shopping.read()).purchased.single.id, id);
-      now = secondPurchase.add(const Duration(days: 7));
-      await shopping.refreshPurchaseHistory();
-      final list = await shopping.read();
-      expect(list.purchased, isEmpty);
-      expect(list.history.single.purchasedAt!.toUtc(), secondPurchase);
-      expect(list.history.single.id, id);
-      expect(
-        await shopping.addProduct(await shopping.parse(' lAtTe ')),
-        ProductWrite.updated,
-      );
-      final reactivated = await shopping.read();
-      expect(reactivated.history, isEmpty);
-      expect(reactivated.active.single.id, id);
-      expect(reactivated.active.single.quantityDecimal, '1');
-    },
-  );
+  test('archives at 24 hours and restarts the clock on a new check', () async {
+    final id = await purchase('Latte 1 L');
+    final firstPurchase = now;
+    expect((await shopping.read()).purchased.single.purchasedAt!.toUtc(), now);
+    now = firstPurchase.add(
+      const Duration(hours: 23, minutes: 59, seconds: 59),
+    );
+    await shopping.refreshPurchaseHistory();
+    expect((await shopping.read()).history, isEmpty);
+    await shopping.setPurchased(id, false);
+    expect((await shopping.read()).active.single.purchasedAt, isNull);
+    await shopping.setPurchased(id, true);
+    final secondPurchase = now;
+    now = firstPurchase.add(const Duration(hours: 24));
+    await shopping.refreshPurchaseHistory();
+    expect((await shopping.read()).purchased.single.id, id);
+    now = secondPurchase.add(const Duration(hours: 24));
+    await shopping.refreshPurchaseHistory();
+    final list = await shopping.read();
+    expect(list.purchased, isEmpty);
+    expect(list.history.single.purchasedAt!.toUtc(), secondPurchase);
+    expect(list.history.single.id, id);
+    expect(
+      await shopping.addProduct(await shopping.parse(' lAtTe ')),
+      ProductWrite.updated,
+    );
+    final reactivated = await shopping.read();
+    expect(reactivated.history, isEmpty);
+    expect(reactivated.active.single.id, id);
+    expect(reactivated.active.single.quantityDecimal, '1');
+  });
 
   test(
     'legacy purchases age from first launch without a purchase date',
@@ -100,10 +96,10 @@ void main() {
       final legacy = (await shopping.read()).purchased.single;
       expect(legacy.purchasedAt, isNull);
       expect(legacy.legacyPurchaseTrackedFrom!.toUtc(), firstLaunch);
-      now = firstLaunch.add(const Duration(days: 6));
+      now = firstLaunch.add(const Duration(hours: 23));
       await shopping.refreshPurchaseHistory();
       expect((await shopping.read()).purchased.single, legacy);
-      now = firstLaunch.add(const Duration(days: 7));
+      now = firstLaunch.add(const Duration(hours: 24));
       await shopping.refreshPurchaseHistory();
       expect((await shopping.read()).history.single.purchasedAt, isNull);
     },
@@ -114,7 +110,7 @@ void main() {
     () async {
       final archived = await purchase('Latte 1 L');
       final archivedUntouched = await purchase('Riso');
-      now = now.add(const Duration(days: 7));
+      now = now.add(const Duration(hours: 24));
       await shopping.refreshPurchaseHistory();
       final purchased = await purchase('Sale');
       final purchasedUntouched = await purchase('Pane');
@@ -147,7 +143,7 @@ void main() {
     'a generic match does not affect distinct quantities across states',
     () async {
       final archived = await purchase('Tritato 500 g');
-      now = now.add(const Duration(days: 7));
+      now = now.add(const Duration(hours: 24));
       await shopping.refreshPurchaseHistory();
       final purchased = await purchase('Tritato 1 kg');
       expect(
@@ -176,15 +172,15 @@ void main() {
       final sale = await purchase('Sale');
       final pane = await purchase('Pane');
       final riso = await purchase('Riso');
-      now = now.add(const Duration(days: 7));
+      now = now.add(const Duration(hours: 24));
       await shopping.refreshPurchaseHistory();
       final recent = await purchase('Farina');
       final votes = await db.select(db.storeObservations).get();
       expect((await shopping.read()).history.map((row) => row.id), [
-        riso,
-        pane,
-        sale,
         latte,
+        pane,
+        riso,
+        sale,
       ]);
 
       await shopping.importHistory({latte, sale, recent});
@@ -212,7 +208,7 @@ void main() {
         await purchase(name);
       }
     });
-    now = now.add(const Duration(days: 7));
+    now = now.add(const Duration(hours: 24));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [shoppingRepositoryProvider.overrideWithValue(shopping)],
@@ -272,9 +268,9 @@ void main() {
   ) async {
     await tester.runAsync(() async {
       await purchase('Pane');
-      now = now.add(const Duration(days: 6));
+      now = now.add(const Duration(hours: 23));
       await purchase('Latte');
-      now = now.add(const Duration(days: 1));
+      now = now.add(const Duration(hours: 1));
     });
     await tester.pumpWidget(
       ProviderScope(
@@ -286,7 +282,7 @@ void main() {
     expect(find.text('Pane'), findsNothing);
     expect(find.text('Latte'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    now = now.add(const Duration(days: 6));
+    now = now.add(const Duration(hours: 23));
     await tester.pumpAndSettle();
     expect(find.text('Latte'), findsOneWidget);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
